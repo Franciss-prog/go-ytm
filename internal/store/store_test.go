@@ -74,6 +74,50 @@ func TestPlayHistoryTrimmed(t *testing.T) {
 	}
 }
 
+func TestPlaysKeepRepeatsAndTiming(t *testing.T) {
+	d, ctx := openTest(t), context.Background()
+	for _, p := range [][2]any{{"a", 30 * time.Second}, {"b", 90 * time.Second}, {"a", 45 * time.Second}} {
+		if err := d.LogPlay(ctx, track(p[0].(string)), p[1].(time.Duration)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := d.Plays(ctx, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 3 {
+		t.Fatalf("rows = %d, want 3 (repeats kept)", len(got))
+	}
+	if got[0].VideoID != "a" || got[0].Listened != 45*time.Second || got[0].Artist != "A" || got[0].Title != "T a" {
+		t.Errorf("newest row = %+v", got[0])
+	}
+	if !got[0].PlayedAt.After(got[2].PlayedAt) {
+		t.Errorf("played_at not descending: %v then %v", got[0].PlayedAt, got[2].PlayedAt)
+	}
+	if got, _ := d.Plays(ctx, 1); len(got) != 1 {
+		t.Errorf("limit: %d rows", len(got))
+	}
+}
+
+func TestSearchHistoryTimes(t *testing.T) {
+	d, ctx := openTest(t), context.Background()
+	for _, s := range [][2]string{{"daft punk", "songs"}, {"muse", "all"}, {"daft punk", "albums"}} {
+		if err := d.LogSearch(ctx, s[0], s[1]); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := d.SearchHistory(ctx, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[0].Query != "daft punk" || got[1].Query != "muse" {
+		t.Fatalf("got %+v", got)
+	}
+	if !got[0].SearchedAt.After(got[1].SearchedAt) || got[0].SearchedAt.IsZero() {
+		t.Errorf("search times = %v, %v", got[0].SearchedAt, got[1].SearchedAt)
+	}
+}
+
 func TestRecentSearches(t *testing.T) {
 	d, ctx := openTest(t), context.Background()
 	for _, s := range [][2]string{{"daft punk", "songs"}, {"muse", "all"}, {"daft punk", "albums"}} {

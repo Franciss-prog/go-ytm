@@ -136,6 +136,42 @@ func (d *DB) RecentPlays(ctx context.Context, limit int) ([]ytmusic.Track, error
 	return out, nil
 }
 
+// Play is one play_history row, as `ytm history` reports it.
+type Play struct {
+	VideoID  string
+	Title    string
+	Artist   string
+	PlayedAt time.Time
+	Listened time.Duration
+}
+
+// Plays returns up to limit play_history rows, newest first. Unlike
+// RecentPlays it keeps repeats and carries when and for how long.
+func (d *DB) Plays(ctx context.Context, limit int) ([]Play, error) {
+	rows, err := d.db.QueryContext(ctx,
+		`SELECT video_id, title, artist, listened_seconds, played_at FROM play_history ORDER BY played_at DESC, id DESC LIMIT ?`, limit)
+	if err != nil {
+		return nil, fmt.Errorf("store: plays: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []Play
+	for rows.Next() {
+		var p Play
+		var secs int64
+		var at int64
+		if err := rows.Scan(&p.VideoID, &p.Title, &p.Artist, &secs, &at); err != nil {
+			return nil, fmt.Errorf("store: plays: %w", err)
+		}
+		p.Listened = time.Duration(secs) * time.Second
+		p.PlayedAt = time.UnixMilli(at)
+		out = append(out, p)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: plays: %w", err)
+	}
+	return out, nil
+}
+
 // --- search history ---------------------------------------------------------
 
 // LogSearch records a submitted search (repeats bump its count and time).
@@ -168,6 +204,37 @@ func (d *DB) RecentSearches(ctx context.Context, limit int) ([]string, error) {
 	}
 	if err := rows.Err(); err != nil {
 		return nil, fmt.Errorf("store: recent searches: %w", err)
+	}
+	return out, nil
+}
+
+// Search is one search_history entry, as `ytm history search` reports it.
+type Search struct {
+	Query      string
+	SearchedAt time.Time
+}
+
+// SearchHistory returns up to limit distinct queries with their latest search
+// time, newest first.
+func (d *DB) SearchHistory(ctx context.Context, limit int) ([]Search, error) {
+	rows, err := d.db.QueryContext(ctx,
+		`SELECT query, MAX(last_searched) AS at FROM search_history GROUP BY query ORDER BY at DESC LIMIT ?`, limit)
+	if err != nil {
+		return nil, fmt.Errorf("store: search history: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []Search
+	for rows.Next() {
+		var s Search
+		var at int64
+		if err := rows.Scan(&s.Query, &at); err != nil {
+			return nil, fmt.Errorf("store: search history: %w", err)
+		}
+		s.SearchedAt = time.UnixMilli(at)
+		out = append(out, s)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: search history: %w", err)
 	}
 	return out, nil
 }
