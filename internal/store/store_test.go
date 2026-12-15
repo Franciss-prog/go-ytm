@@ -118,6 +118,54 @@ func TestSearchHistoryTimes(t *testing.T) {
 	}
 }
 
+func TestStatsSince(t *testing.T) {
+	d, ctx := openTest(t), context.Background()
+	for _, p := range []struct {
+		id     string
+		artist string
+		dur    time.Duration
+	}{{"a", "Daft Punk", time.Minute}, {"a", "Daft Punk", 2 * time.Minute}, {"b", "Justice", 30 * time.Second}} {
+		tr := track(p.id)
+		tr.Artists = []ytmusic.Artist{{Name: p.artist}}
+		if err := d.LogPlay(ctx, tr, p.dur); err != nil {
+			t.Fatal(err)
+		}
+	}
+	st, err := d.StatsSince(ctx, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.TotalPlays != 3 || st.TotalListened != 210*time.Second {
+		t.Errorf("totals = %d plays, %v", st.TotalPlays, st.TotalListened)
+	}
+	if st.Since.IsZero() {
+		t.Error("Since not set")
+	}
+	if len(st.TopTracks) != 2 || st.TopTracks[0].VideoID != "a" || st.TopTracks[0].Plays != 2 {
+		t.Errorf("top tracks = %+v", st.TopTracks)
+	}
+	if st.TopTracks[0].Artist != "Daft Punk" || st.TopTracks[0].Listened != 3*time.Minute {
+		t.Errorf("top track row = %+v", st.TopTracks[0])
+	}
+	if len(st.TopArtists) != 2 || st.TopArtists[0].Name != "Daft Punk" || st.TopArtists[1].Name != "Justice" {
+		t.Errorf("top artists = %+v", st.TopArtists)
+	}
+	if len(st.ByDay) != 1 || st.ByDay[0].Plays != 3 {
+		t.Errorf("by day = %+v", st.ByDay)
+	}
+}
+
+func TestStatsEmpty(t *testing.T) {
+	d, ctx := openTest(t), context.Background()
+	st, err := d.StatsSince(ctx, 30)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if st.TotalPlays != 0 || st.TotalListened != 0 || !st.Since.IsZero() || st.TopTracks != nil || st.ByDay != nil {
+		t.Errorf("empty stats = %+v", st)
+	}
+}
+
 func TestRecentSearches(t *testing.T) {
 	d, ctx := openTest(t), context.Background()
 	for _, s := range [][2]string{{"daft punk", "songs"}, {"muse", "all"}, {"daft punk", "albums"}} {

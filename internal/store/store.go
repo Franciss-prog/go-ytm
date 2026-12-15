@@ -239,6 +239,122 @@ func (d *DB) SearchHistory(ctx context.Context, limit int) ([]Search, error) {
 	return out, nil
 }
 
+// --- statistics -------------------------------------------------------------
+
+// StatRow is one aggregated row of `ytm stats` (a track or an artist).
+type StatRow struct {
+	Name     string
+	Artist   string
+	VideoID  string
+	Plays    int
+	Listened time.Duration
+}
+
+// DayCount is one day of `ytm stats` by_day.
+type DayCount struct {
+	Date     string // YYYY-MM-DD, local time
+	Plays    int
+	Listened time.Duration
+}
+
+// Stats is the listening summary behind `ytm stats`.
+type Stats struct {
+	TotalPlays    int
+	TotalListened time.Duration
+	// Since is the first recorded play, zero when the history is empty.
+	Since      time.Time
+	TopTracks  []StatRow
+	TopArtists []StatRow
+	ByDay      []DayCount
+}
+
+// StatsSince computes the summary, with by_day covering the last days days up
+// to now. Ties break by name so the output is stable.
+func (d *DB) StatsSince(ctx context.Context, days int) (Stats, error) {
+	var s Stats
+	var since sql.NullInt64
+	var secs int64
+	if err := d.db.QueryRowContext(ctx,
+		`SELECT COUNT(*), COALESCE(SUM(listened_seconds), 0), MIN(played_at) FROM play_history`).
+		Scan(&s.TotalPlays, &secs, &since); err != nil {
+		return Stats{}, fmt.Errorf("store: stats totals: %w", err)
+	}
+	s.TotalListened = time.Duration(secs) * time.Second
+	if since.Valid {
+		s.Since = time.UnixMilli(since.Int64)
+	}
+
+	tracks, err := d.statRows(ctx, `SELECT title, artist, video_id, COUNT(*), SUM(listened_seconds) FROM play_history
+		GROUP BY video_id ORDER BY COUNT(*) DESC, title LIMIT 10`)
+	if err != nil {
+		return Stats{}, err
+	}
+	s.TopTracks = tracks
+
+	artists, err := d.statRows(ctx, `SELECT artist, '', '', COUNT(*), SUM(listened_seconds) FROM play_history
+		WHERE artist <> '' GROUP BY artist ORDER BY COUNT(*) DESC, artist LIMIT 10`)
+	if err != nil {
+		return Stats{}, err
+	}
+	s.TopArtists = artists
+
+	since2 := d.now().AddDate(0, 0, -days).UnixMilli()
+	byDay, err := d.dayCounts(ctx, since2)
+	if err != nil {
+		return Stats{}, err
+	}
+	s.ByDay = byDay
+	return s, nil
+}
+
+// statRows runs an aggregate query whose columns are name, artist, id, plays,
+// listened seconds.
+func (d *DB) statRows(ctx context.Context, query string) ([]StatRow, error) {
+	rows, err := d.db.QueryContext(ctx, query)
+	if err != nil {
+		return nil, fmt.Errorf("store: stats rows: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []StatRow
+	for rows.Next() {
+		var r StatRow
+		var secs int64
+		if err := rows.Scan(&r.Name, &r.Artist, &r.VideoID, &r.Plays, &secs); err != nil {
+			return nil, fmt.Errorf("store: stats rows: %w", err)
+		}
+		r.Listened = time.Duration(secs) * time.Second
+		out = append(out, r)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: stats rows: %w", err)
+	}
+	return out, nil
+}
+
+func (d *DB) dayCounts(ctx context.Context, sinceMillis int64) ([]DayCount, error) {
+	rows, err := d.db.QueryContext(ctx,
+		`SELECT date(played_at / 1000, 'unixepoch', 'localtime') AS day, COUNT(*), SUM(listened_seconds)
+		 FROM play_history WHERE played_at >= ? GROUP BY day ORDER BY day`, sinceMillis)
+	if err != nil {
+		return nil, fmt.Errorf("store: stats by day: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []DayCount
+	for rows.Next() {
+		var c DayCount
+		var secs int64
+		if err := rows.Scan(&c.Date, &c.Plays, &secs); err != nil {
+			return nil, fmt.Errorf("store: stats by day: %w", err)
+		}
+		c.Listened = time.Duration(secs) * time.Second
+		out = append(out, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("store: stats by day: %w", err)
+	}
+	return out, nil
+}
+
 // --- cache index ------------------------------------------------------------
 
 // CacheEntry is one audio file in the cache index.
