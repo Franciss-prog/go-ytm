@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime/debug"
+	"strings"
 	"sync"
 	"time"
 
@@ -26,6 +27,7 @@ import (
 	"github.com/Franciss-Prog/go-ytm/internal/cache"
 	"github.com/Franciss-Prog/go-ytm/internal/clock"
 	"github.com/Franciss-Prog/go-ytm/internal/config"
+	"github.com/Franciss-Prog/go-ytm/internal/ipc"
 	"github.com/Franciss-Prog/go-ytm/internal/keys"
 	"github.com/Franciss-Prog/go-ytm/internal/lyrics"
 	"github.com/Franciss-Prog/go-ytm/internal/platform"
@@ -103,6 +105,17 @@ func Run(ctx context.Context, o Options) error {
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+
+	// Local control socket (spec 06): one TUI per user. A live peer refuses
+	// the start; ipc.Listen replaces a stale socket.
+	ipcLn, err := ipc.Listen(o.Paths.IPCSocket(platform.DefaultEnv()))
+	if err != nil {
+		if strings.Contains(err.Error(), "in use") {
+			return errors.New("ytm-go is already running")
+		}
+		return err
+	}
+	defer func() { _ = ipcLn.Close() }()
 
 	km, kdiags := keys.LoadFile(o.Paths.KeymapFile())
 	toasts := startupToasts(o.ConfigDiags, kdiags)
@@ -194,6 +207,8 @@ func Run(ctx context.Context, o Options) error {
 	// Player events → program. Send blocks until the program starts and
 	// is a no-op after it exits (tea docs), so this cannot deadlock.
 	var wg sync.WaitGroup
+	ipcSrv := ipc.NewServer(ipcLn, ipcHandler(prog), o.Log)
+	wg.Go(func() { guard(o, "ipc-server", func() { _ = ipcSrv.Serve() }) })
 	if pl != nil {
 		events := pl.Events()
 		wg.Go(func() {
@@ -231,6 +246,9 @@ func Run(ctx context.Context, o Options) error {
 		}
 	}
 	prefetch.Close()
+	if err := ipcSrv.Close(); err != nil {
+		o.Log.Warn("ipc shutdown", "err", err)
+	}
 	if err := streams.Close(sctx); err != nil { //nolint:contextcheck // shutdown budget
 		o.Log.Warn("stream resolver shutdown", "err", err)
 	}
@@ -246,6 +264,22 @@ func Run(ctx context.Context, o Options) error {
 		return fmt.Errorf("tui: %w", runErr)
 	}
 	return nil
+}
+
+// ipcHandler forwards a CLI control command into the running TUI and waits
+// for the model's answer (spec 06: the reply follows acceptance, so it does
+// not wait for playback or account writes to finish).
+func ipcHandler(prog *tea.Program) ipc.Handler {
+	return func(ctx context.Context, req ipc.Request) (any, error) {
+		reply := make(chan ui.IPCReply, 1)
+		prog.Send(ui.IPCRequestMsg{Cmd: req.Cmd, Args: req.Args, Reply: reply})
+		select {
+		case r := <-reply:
+			return r.Data, r.Err
+		case <-ctx.Done():
+			return nil, ipc.Faultf(ipc.CodeInternal, "%s: no answer from the TUI", req.Cmd)
+		}
+	}
 }
 
 // themeService adapts the theme manager to the UI's [theme] settings.

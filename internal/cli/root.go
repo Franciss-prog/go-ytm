@@ -45,6 +45,7 @@ func NewRootCmd(a *App) *cobra.Command {
 	root.Flags().BoolVar(&a.traceFrames, "trace-frames", false, "log per-frame Update/View timings to the debug log (player UI only)")
 
 	root.AddCommand(newDoctorCmd(a), newConfigCmd(a), newSearchCmd(a), newSetupCmd(a), newThemeCmd(a), newHistoryCmd(a), newCacheCmd(a), newStatsCmd(a))
+	root.AddCommand(controlCommands(a)...)
 	return root
 }
 

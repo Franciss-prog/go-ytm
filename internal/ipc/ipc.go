@@ -31,8 +31,11 @@ import (
 const (
 	// Version is the protocol version carried in every message.
 	Version = 1
-	// MaxMessage is the longest line accepted in either direction.
-	MaxMessage = 64 << 10
+	// MaxMessage is the longest line accepted in either direction. 64 KiB
+	// (the original's cap) was too small for a `queue` reply carrying full
+	// track fields: 200 tracks exceed it (live, 2026-12-19), so replies
+	// get 1 MiB.
+	MaxMessage = 1 << 20
 	// ClientTimeout bounds a client's wait for its reply.
 	ClientTimeout = 5 * time.Second
 )

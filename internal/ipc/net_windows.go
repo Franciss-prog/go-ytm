@@ -15,8 +15,10 @@ import (
 func Listen(path string) (net.Listener, error) {
 	return winio.ListenPipe(path, &winio.PipeConfig{
 		SecurityDescriptor: "D:P(A;;GA;;;OW)(A;;GA;;;SY)(A;;GA;;;BA)",
-		InputBufferSize:    MaxMessage,
-		OutputBufferSize:   MaxMessage,
+		// Pipe buffers stay at the original 64 KiB; the message cap is
+		// MaxMessage (readers grow past the buffer).
+		InputBufferSize:  64 << 10,
+		OutputBufferSize: 64 << 10,
 	})
 }
 

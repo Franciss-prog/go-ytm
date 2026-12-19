@@ -74,8 +74,15 @@ func TestCacheStatusPipedIsPlain(t *testing.T) {
 	}
 }
 
+// deadRuntime points XDG_RUNTIME_DIR at an empty directory so a test does
+// not dial a real player's control socket (a running ytm would answer).
+func deadRuntime(t *testing.T) []string {
+	t.Helper()
+	return []string{"XDG_RUNTIME_DIR=" + t.TempDir()}
+}
+
 func TestCacheClearNeedsConfirmationWithoutTTY(t *testing.T) {
-	r := run(t, runOpts{prep: seedCache(t, 16)}, "cache", "clear")
+	r := run(t, runOpts{prep: seedCache(t, 16), env: deadRuntime(t)}, "cache", "clear")
 	if r.code != ExitUsage {
 		t.Fatalf("exit %d, want %d (stderr: %s)", r.code, ExitUsage, r.stderr)
 	}
@@ -85,7 +92,7 @@ func TestCacheClearNeedsConfirmationWithoutTTY(t *testing.T) {
 }
 
 func TestCacheClearYes(t *testing.T) {
-	opts := runOpts{prep: seedCache(t, 2048, 1024)}
+	opts := runOpts{prep: seedCache(t, 2048, 1024), env: deadRuntime(t)}
 	r := run(t, opts, "cache", "clear", "--yes")
 	if r.code != ExitOK {
 		t.Fatalf("exit %d: %s", r.code, r.stderr)
@@ -107,7 +114,7 @@ func TestCacheClearYes(t *testing.T) {
 }
 
 func TestCacheClearJSON(t *testing.T) {
-	r := run(t, runOpts{prep: seedCache(t, 1024)}, "cache", "clear", "--yes", "--json")
+	r := run(t, runOpts{prep: seedCache(t, 1024), env: deadRuntime(t)}, "cache", "clear", "--yes", "--json")
 	if r.code != ExitOK {
 		t.Fatalf("exit %d: %s", r.code, r.stderr)
 	}

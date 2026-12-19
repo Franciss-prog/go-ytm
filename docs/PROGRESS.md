@@ -18,7 +18,7 @@ Last updated: 2026-11-22
 | M6 | browse-liked-history | **merged** 2026-11-22 | [#10](https://github.com/Franciss-prog/go-ytm/pull/10) | ytmusic watch/radio/home/charts/explore/history, radio + autoplay + discovery + history sync, Browse, Liked Songs, Recently Played, country picker |
 | M7 | session-cache-offline | **merged** 2026-11-22 | [#11](https://github.com/Franciss-prog/go-ytm/pull/11) | SQLite store (play/search history, cache index), session.json resume, shuffle_prefs.json lock, yt-dlp downloads + LRU audio cache, search history, Download action |
 | M8 | lyrics | **built**, PR open | branch `feat/lyrics` | YouTube timed/plain lyrics (Android client), LRCLIB fallback, LRC parse, lyrics pane (sync, 5 s pause, click-to-seek), transliteration (`T`, anyascii), BiDi |
-| M9 | cli-ipc | **in progress** | branch `feat/cli-ipc` | `internal/ipc` (protocol, whitelist, server, client, stale-socket and single-instance bind), `ytm history` / `history search`, `cache status` / `cache clear`, `stats` landed; `import`, live IPC commands and the TUI handler next |
+| M9 | cli-ipc | **built**, PR open | branch `feat/cli-ipc` | `internal/ipc` (protocol, whitelist, server, client, stale-socket and single-instance bind), `ytm history` / `history search`, `cache status` / `cache clear`, `stats`, TUI IPC server + handler, `play pause toggle next prev seek play-index like dislike unlike now status queue [add|clear] theme reload` |
 | M10 | mpris-media-keys | not started | | |
 | M11 | integrations | not started | | |
 | M12 | polish-release | not started | | |
@@ -98,6 +98,8 @@ Last updated: 2026-11-22
 | 2026-11-22 | Lyrics order YouTube timed → LRCLIB synced → YouTube plain → LRCLIB plain; fetched only while the pane is shown | 05 |
 | 2026-11-22 | Transliteration = `anyascii/go` (ytm-player's library); `bidi_mode = auto` behaves as `reorder` (no BiDi terminal detection) | 05, 01 |
 | 2026-11-22 | Click on a synced lyric line seeks (from the original; spec 05 did not list it) | 05 |
+| 2026-12-19 | IPC max message 64 KiB → 1 MiB: 200-track `queue` reply with full track fields did not fit (live run); Windows pipe buffers stay 64 KiB | 06 |
+| 2026-12-19 | `queue add ID…` carries only IDs: the wire track is `{VideoID, Title: id}` (client has no single-track fetch) | 03, 06 |
 
 ## Verified facts (with how)
 

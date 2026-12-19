@@ -2,8 +2,10 @@ package ui
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"strings"
 	"time"
 
@@ -13,6 +15,7 @@ import (
 
 	"github.com/Franciss-Prog/go-ytm/internal/art"
 	"github.com/Franciss-Prog/go-ytm/internal/config"
+	"github.com/Franciss-Prog/go-ytm/internal/ipc"
 	"github.com/Franciss-Prog/go-ytm/internal/keys"
 	"github.com/Franciss-Prog/go-ytm/internal/player"
 	"github.com/Franciss-Prog/go-ytm/internal/queue"
@@ -124,6 +127,21 @@ type PlayerEventMsg struct{ Event player.Event }
 
 // NowPlayingMsg sets display metadata for the current track.
 type NowPlayingMsg NowPlaying
+
+// IPCRequestMsg carries a CLI control command into Update (sent by the app's
+// IPC server); the answer goes back on Reply (spec 06).
+type IPCRequestMsg struct {
+	Cmd   string
+	Args  json.RawMessage
+	Reply chan<- IPCReply
+}
+
+// IPCReply is the model's answer to an IPCRequestMsg. A non-nil Err is a
+// *ipc.Fault when the failure has a wire code.
+type IPCReply struct {
+	Data any
+	Err  error
+}
 
 type chordTimeoutMsg struct{ seq uint64 }
 
@@ -332,6 +350,15 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.toasts.push(msg)
 	case PlayerEventMsg:
 		cmd := m.playerEvent(msg.Event)
+		return m, cmd
+	case IPCRequestMsg:
+		data, err, cmd := m.ipcCommand(msg.Cmd, msg.Args)
+		if msg.Reply != nil {
+			select {
+			case msg.Reply <- IPCReply{Data: data, Err: err}:
+			default:
+			}
+		}
 		return m, cmd
 	case NowPlayingMsg:
 		m.bar.now = NowPlaying(msg)
@@ -568,6 +595,208 @@ func (m *Model) playback(a keys.Action) tea.Cmd {
 		return m.toasts.push(Toast{Severity: SevError, Text: "Playback command failed; see the log"})
 	}
 	return nil
+}
+
+// ipcOK is the acknowledgement reply of the control commands.
+var ipcOK = map[string]bool{"ok": true}
+
+// ipcCommand runs one whitelisted control command (spec 06). It does no
+// network I/O: account writes and playback run in the returned command, and
+// the reply is only an acknowledgement.
+func (m *Model) ipcCommand(cmd string, args json.RawMessage) (any, error, tea.Cmd) {
+	switch cmd {
+	case "ping":
+		return ipcOK, nil, nil
+	case "toggle":
+		return ipcOK, nil, m.playback(keys.Action{Name: "play_pause"})
+	case "play", "pause":
+		if m.bar.st.Item.IsZero() || m.o.Player == nil {
+			return nil, ipc.Faultf(ipc.CodeNotPlaying, "nothing is playing"), nil
+		}
+		err := m.o.Player.Pause()
+		if cmd == "play" {
+			err = m.o.Player.Play()
+		}
+		if err != nil {
+			m.log.Warn("ui: player command failed", "cmd", cmd, "err", err)
+			return nil, ipc.Faultf(ipc.CodeInternal, "%s failed: %v", cmd, err), nil
+		}
+		return ipcOK, nil, nil
+	case "next":
+		return ipcOK, nil, m.queueAction("next_track")
+	case "prev":
+		return ipcOK, nil, m.queueAction("previous_track")
+	case "seek":
+		var a struct {
+			Value string `json:"value"`
+		}
+		if err := decodeIPCArgs(args, &a); err != nil {
+			return nil, err, nil
+		}
+		d, rel, err := parseSeek(a.Value)
+		if err != nil {
+			return nil, ipc.Faultf(ipc.CodeBadRequest, "seek: %v", err), nil
+		}
+		if m.bar.st.Item.IsZero() || m.o.Player == nil {
+			return nil, ipc.Faultf(ipc.CodeNotPlaying, "nothing is playing"), nil
+		}
+		mode, pos := player.SeekAbsolute, d
+		if rel {
+			mode, pos = player.SeekRelative, max(m.bar.st.Position+d, 0)
+		}
+		if err := m.o.Player.Seek(d, mode); err != nil {
+			m.log.Warn("ui: seek failed", "err", err)
+			return nil, ipc.Faultf(ipc.CodeInternal, "seek failed: %v", err), nil
+		}
+		return map[string]any{"ok": true, "position": secs(pos)}, nil, nil
+	case "play_index":
+		var a struct {
+			Index int `json:"index"`
+		}
+		if err := decodeIPCArgs(args, &a); err != nil {
+			return nil, err, nil
+		}
+		if _, ok := m.pb.q.JumpTo(a.Index); !ok {
+			return nil, ipc.Faultf(ipc.CodeBadRequest, "play_index %d: no such queue position", a.Index), nil
+		}
+		return ipcOK, nil, m.startCurrent(0)
+	case "like", "dislike", "unlike":
+		return m.ipcRate(cmd)
+	case "now":
+		t, ok := m.pb.q.Current()
+		if !ok {
+			return nil, ipc.Faultf(ipc.CodeNotPlaying, "nothing is playing"), nil
+		}
+		names := make([]string, 0, len(t.Artists))
+		for _, ar := range t.Artists {
+			names = append(names, ar.Name)
+		}
+		album := ""
+		if t.Album != nil {
+			album = t.Album.Name
+		}
+		dur := t.Duration
+		if m.bar.st.Duration > 0 {
+			dur = m.bar.st.Duration
+		}
+		return map[string]any{
+			"video_id": t.VideoID, "title": t.Title, "artists": names, "album": album,
+			"duration": secs(dur), "position": secs(m.bar.st.Position),
+			"paused": m.bar.st.Paused, "volume": m.bar.st.Volume, "like": t.LikeStatus.String(),
+		}, nil, nil
+	case "status":
+		q := m.pb.q
+		return map[string]any{
+			"state": m.bar.st.Status.String(), "repeat": q.Repeat().String(),
+			"shuffle": q.Shuffle(), "volume": m.bar.st.Volume, "muted": m.bar.st.Muted,
+			"queue_length": q.Len(), "position_in_queue": q.CurrentIndex(),
+		}, nil, nil
+	case "queue":
+		return map[string]any{"current": m.pb.q.CurrentIndex(), "items": m.pb.q.Tracks()}, nil, nil
+	case "queue_add":
+		var a struct {
+			IDs []string `json:"ids"`
+		}
+		if err := decodeIPCArgs(args, &a); err != nil {
+			return nil, err, nil
+		}
+		if len(a.IDs) == 0 {
+			return nil, ipc.Faultf(ipc.CodeBadRequest, "queue_add: no video ids"), nil
+		}
+		ts := make([]ytmusic.Track, 0, len(a.IDs))
+		for _, id := range a.IDs {
+			ts = append(ts, ytmusic.Track{VideoID: id, Title: id})
+		}
+		return ipcOK, nil, m.enqueue(EnqueueMsg{Tracks: ts})
+	case "queue_clear":
+		m.pb.q.Clear()
+		return ipcOK, nil, m.queueEdited()
+	case "theme_reload":
+		if m.o.Themes == nil {
+			return nil, ipc.Faultf(ipc.CodeInternal, "theme service unavailable"), nil
+		}
+		m.o.Themes.Reload()
+		return ipcOK, nil, nil
+	}
+	return nil, ipc.Faultf(ipc.CodeUnknownCommand, "unknown command %q", cmd), nil
+}
+
+// ipcRate likes, dislikes or unlikes the current track in a command.
+func (m *Model) ipcRate(cmd string) (any, error, tea.Cmd) {
+	t, ok := m.pb.q.Current()
+	if !ok {
+		return nil, ipc.Faultf(ipc.CodeNotPlaying, "nothing is playing"), nil
+	}
+	status, what, done := ytmusic.Like, "like", "Added “"+t.Title+"” to your likes"
+	switch cmd {
+	case "dislike":
+		status, what, done = ytmusic.Dislike, "dislike", "Disliked “"+t.Title+"”"
+	case "unlike":
+		status, what, done = ytmusic.LikeIndifferent, "unlike", "Removed “"+t.Title+"” from your likes"
+	}
+	write := edit(m.ctx(), what+" “"+t.Title+"”",
+		func(c context.Context, api ytmusic.Client) error { return api.Rate(c, t.VideoID, status) },
+		func(m *Model) tea.Cmd { return m.toasts.push(Toast{Severity: SevSuccess, Text: done}) }, nil)
+	return ipcOK, nil, write
+}
+
+// decodeIPCArgs unmarshals IPC arguments; empty and null mean none.
+func decodeIPCArgs(args json.RawMessage, v any) error {
+	if len(args) == 0 || string(args) == "null" {
+		return nil
+	}
+	if err := json.Unmarshal(args, v); err != nil {
+		return ipc.Faultf(ipc.CodeBadRequest, "args: %v", err)
+	}
+	return nil
+}
+
+// secs is a duration in seconds for JSON replies, never negative.
+func secs(d time.Duration) float64 {
+	if d < 0 {
+		d = 0
+	}
+	return d.Seconds()
+}
+
+// parseSeek reads a seek value: "+10"/"-5" (relative seconds) or an absolute
+// "1:30", "1:02:03" or plain seconds (spec 06, `ytm seek`).
+func parseSeek(v string) (d time.Duration, relative bool, err error) {
+	v = strings.TrimSpace(v)
+	if v == "" {
+		return 0, false, fmt.Errorf("empty seek value")
+	}
+	if v[0] == '+' || v[0] == '-' {
+		n, perr := strconv.ParseFloat(v[1:], 64)
+		if perr != nil {
+			return 0, false, fmt.Errorf("%q is not a relative offset", v)
+		}
+		d = time.Duration(n * float64(time.Second))
+		if v[0] == '-' {
+			d = -d
+		}
+		return d, true, nil
+	}
+	if !strings.Contains(v, ":") {
+		n, perr := strconv.ParseFloat(v, 64)
+		if perr != nil || n < 0 {
+			return 0, false, fmt.Errorf("%q is not a position", v)
+		}
+		return time.Duration(n * float64(time.Second)), false, nil
+	}
+	parts := strings.Split(v, ":")
+	if len(parts) > 3 {
+		return 0, false, fmt.Errorf("%q is not a position", v)
+	}
+	var total float64
+	for _, p := range parts {
+		n, perr := strconv.ParseFloat(p, 64)
+		if perr != nil || n < 0 {
+			return 0, false, fmt.Errorf("%q is not a position", v)
+		}
+		total = total*60 + n
+	}
+	return time.Duration(total * float64(time.Second)), false, nil
 }
 
 func (m *Model) playerEvent(ev player.Event) tea.Cmd {
