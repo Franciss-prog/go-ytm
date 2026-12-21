@@ -111,7 +111,7 @@ func Run(ctx context.Context, o Options) error {
 
 	// Local control socket (spec 06): one TUI per user. A live peer refuses
 	// the start; ipc.Listen replaces a stale socket.
-	ipcLn, err := ipc.Listen(o.Paths.IPCSocket(platform.DefaultEnv()))
+	ipcLn, err := ipc.Listen(ctx, o.Paths.IPCSocket(platform.DefaultEnv()))
 	if err != nil {
 		if strings.Contains(err.Error(), "in use") {
 			return errors.New("ytm-go is already running")
@@ -217,7 +217,7 @@ func Run(ctx context.Context, o Options) error {
 	var wg sync.WaitGroup
 	media.Start(ctx, prog, &wg)
 	ipcSrv := ipc.NewServer(ipcLn, ipcHandler(prog), o.Log)
-	wg.Go(func() { guard(o, "ipc-server", func() { _ = ipcSrv.Serve() }) })
+	wg.Go(func() { guard(o, "ipc-server", func() { _ = ipcSrv.Serve() }) }) //nolint:contextcheck // Serve owns its connections
 	if pl != nil {
 		events := pl.Events()
 		wg.Go(func() {

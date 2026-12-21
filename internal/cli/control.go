@@ -136,7 +136,7 @@ func newPlayIndexCmd(a *App) *cobra.Command {
 		RunE: func(cmd *cobra.Command, args []string) error {
 			n, err := strconv.Atoi(args[0])
 			if err != nil || n < 0 {
-				return &ExitError{Code: ExitUsage, Err: errors.New("N must be a non-negative queue position")}
+				return &ExitError{Code: ExitUsage, Err: errors.New("n must be a non-negative queue position")}
 			}
 			raw, err := a.ipcCall(cmd.Context(), "play_index", map[string]int{"index": n})
 			if err != nil {

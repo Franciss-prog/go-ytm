@@ -26,7 +26,11 @@ import (
 	"github.com/Franciss-Prog/go-ytm/internal/ytmusic"
 )
 
-func TestMain(m *testing.M) { goleak.VerifyTestMain(m) }
+// TestMain ignores go-winio's process-wide IO completion goroutine, which
+// never exits once a named pipe is used (Windows).
+func TestMain(m *testing.M) {
+	goleak.VerifyTestMain(m, goleak.IgnoreAnyFunction("github.com/Microsoft/go-winio.ioCompletionProcessor"))
+}
 
 // eventPlayer is a fake whose event channel closes on Close, like the
 // real controller.
@@ -247,8 +251,11 @@ func TestIPCSocket(t *testing.T) {
 	}
 	if _, err := call("play", nil); err == nil {
 		t.Error("play while nothing is loaded succeeded")
-	} else if f, ok := err.(*ipc.Fault); !ok || f.Code != ipc.CodeNotPlaying {
-		t.Errorf("play while idle: %v, want %s", err, ipc.CodeNotPlaying)
+	} else {
+		var f *ipc.Fault
+		if !errors.As(err, &f) || f.Code != ipc.CodeNotPlaying {
+			t.Errorf("play while idle: %v, want %s", err, ipc.CodeNotPlaying)
+		}
 	}
 	if _, err := call("queue_add", map[string]any{"ids": []string{"vid1"}}); err != nil {
 		t.Fatalf("queue_add: %v", err)

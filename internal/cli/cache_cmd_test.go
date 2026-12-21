@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
 	"github.com/Franciss-Prog/go-ytm/internal/ipc"
+	"github.com/Franciss-Prog/go-ytm/internal/platform"
 	"github.com/Franciss-Prog/go-ytm/internal/store"
 )
 
@@ -78,7 +80,7 @@ func TestCacheStatusPipedIsPlain(t *testing.T) {
 // not dial a real player's control socket (a running ytm would answer).
 func deadRuntime(t *testing.T) []string {
 	t.Helper()
-	return []string{"XDG_RUNTIME_DIR=" + t.TempDir()}
+	return []string{"XDG_RUNTIME_DIR=" + shortRuntimeDir(t)}
 }
 
 func TestCacheClearNeedsConfirmationWithoutTTY(t *testing.T) {
@@ -107,7 +109,8 @@ func TestCacheClearYes(t *testing.T) {
 		t.Errorf("%d files left in %s", len(left), audio)
 	}
 	after := run(t, runOpts{}, "cache", "status", "--json")
-	want := `{"location":"$HOME/.cache/ytm-go/audio","size_bytes":0,"max_bytes":1073741824,"entries":0}`
+	loc := strings.ReplaceAll(filepath.Join("$HOME", ".cache", "ytm-go", "audio"), `\`, `\\`)
+	want := `{"location":"` + loc + `","size_bytes":0,"max_bytes":1073741824,"entries":0}`
 	if strings.TrimSpace(after.stdout) != want {
 		t.Errorf("status after clear = %s", after.stdout)
 	}
@@ -132,9 +135,12 @@ func TestCacheClearJSON(t *testing.T) {
 }
 
 func TestCacheClearRefusesWhilePlayerRuns(t *testing.T) {
-	run_ := t.TempDir()
-	path := filepath.Join(run_, "ytm-go", "ipc.sock")
-	ln, err := ipc.Listen(path)
+	if runtime.GOOS == "windows" {
+		t.Skip("control tests simulate GOOS=linux; IPC transport is a Windows named pipe")
+	}
+	run_ := shortRuntimeDir(t)
+	path := platform.Paths{Runtime: filepath.Join(run_, platform.AppName)}.IPCSocket(platform.Env{GOOS: runtime.GOOS})
+	ln, err := ipc.Listen(context.Background(), path)
 	if err != nil {
 		t.Fatalf("Listen(%s): %v", path, err)
 	}

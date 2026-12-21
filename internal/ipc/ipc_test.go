@@ -28,7 +28,7 @@ func testPath(t *testing.T) string {
 func startServer(t *testing.T, h Handler) (*Server, string) {
 	t.Helper()
 	path := testPath(t)
-	ln, err := Listen(path)
+	ln, err := Listen(context.Background(), path)
 	if err != nil {
 		t.Fatalf("Listen(%s): %v", path, err)
 	}
@@ -269,7 +269,7 @@ func TestDialWithoutServerIsNotRunning(t *testing.T) {
 
 func TestListenRefusesLiveSocket(t *testing.T) {
 	_, path := startServer(t, func(context.Context, Request) (any, error) { return nil, nil })
-	ln, err := Listen(path)
+	ln, err := Listen(context.Background(), path)
 	if err == nil {
 		_ = ln.Close()
 		t.Fatal("second Listen succeeded on a live socket")
@@ -287,7 +287,7 @@ func TestListenRemovesStaleSocket(t *testing.T) {
 	if err := os.WriteFile(path, []byte("stale"), 0o600); err != nil {
 		t.Fatalf("seed stale socket: %v", err)
 	}
-	ln, err := Listen(path)
+	ln, err := Listen(context.Background(), path)
 	if err != nil {
 		t.Fatalf("Listen over stale socket: %v", err)
 	}

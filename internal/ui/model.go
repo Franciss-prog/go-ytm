@@ -357,7 +357,8 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		cmd := m.playerEvent(msg.Event)
 		return m, cmd
 	case MediaCommandMsg:
-		return m, m.mediaCommand(msg)
+		cmd := m.mediaCommand(msg)
+		return m, cmd
 	case IPCRequestMsg:
 		data, err, cmd := m.ipcCommand(msg.Cmd, msg.Args)
 		if msg.Reply != nil {
@@ -610,7 +611,7 @@ var ipcOK = map[string]bool{"ok": true}
 // ipcCommand runs one whitelisted control command (spec 06). It does no
 // network I/O: account writes and playback run in the returned command, and
 // the reply is only an acknowledgement.
-func (m *Model) ipcCommand(cmd string, args json.RawMessage) (any, error, tea.Cmd) {
+func (m *Model) ipcCommand(cmd string, args json.RawMessage) (any, error, tea.Cmd) { //nolint:staticcheck // ST1008: the reply carries the error before the command
 	switch cmd {
 	case "ping":
 		return ipcOK, nil, nil
@@ -729,7 +730,7 @@ func (m *Model) ipcCommand(cmd string, args json.RawMessage) (any, error, tea.Cm
 }
 
 // ipcRate likes, dislikes or unlikes the current track in a command.
-func (m *Model) ipcRate(cmd string) (any, error, tea.Cmd) {
+func (m *Model) ipcRate(cmd string) (any, error, tea.Cmd) { //nolint:staticcheck // ST1008: the reply carries the error before the command
 	t, ok := m.pb.q.Current()
 	if !ok {
 		return nil, ipc.Faultf(ipc.CodeNotPlaying, "nothing is playing"), nil

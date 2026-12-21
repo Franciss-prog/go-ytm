@@ -18,23 +18,25 @@ import (
 // Listen binds the TUI's control socket at path: the runtime dir is created
 // with 0700, the socket is chmodded to 0600 and a stale socket left by a
 // crashed run is removed. A socket that still answers a dial is refused.
-func Listen(path string) (net.Listener, error) {
+func Listen(ctx context.Context, path string) (net.Listener, error) {
 	if err := platform.CheckSocketPath(path); err != nil {
 		return nil, err
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, fmt.Errorf("create runtime dir: %w", err)
 	}
-	ln, err := net.Listen("unix", path)
+	var lc net.ListenConfig
+	ln, err := lc.Listen(ctx, "unix", path)
 	if err != nil && errors.Is(err, syscall.EADDRINUSE) {
-		if c, derr := net.DialTimeout("unix", path, 100*time.Millisecond); derr == nil {
+		d := net.Dialer{Timeout: 100 * time.Millisecond}
+		if c, derr := d.DialContext(ctx, "unix", path); derr == nil {
 			_ = c.Close()
 			return nil, fmt.Errorf("ipc socket %s is in use by a running instance", path)
 		}
 		if rerr := os.Remove(path); rerr != nil {
 			return nil, fmt.Errorf("remove stale ipc socket: %w", rerr)
 		}
-		ln, err = net.Listen("unix", path)
+		ln, err = lc.Listen(ctx, "unix", path)
 	}
 	if err != nil {
 		return nil, fmt.Errorf("listen on %s: %w", path, err)

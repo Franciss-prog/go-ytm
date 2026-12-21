@@ -297,7 +297,7 @@ func TestServicePropertiesAndCommands(t *testing.T) {
 	if got := callGet(t, obj, PlayerInterface, "Volume").Value(); got != 0.4 {
 		t.Fatalf("Volume = %v", got)
 	}
-	if got := callGet(t, obj, PlayerInterface, "Position").Value(); got != int64((10 * time.Second).Microseconds()) {
+	if got := callGet(t, obj, PlayerInterface, "Position").Value(); got != (10 * time.Second).Microseconds() {
 		t.Fatalf("Position = %v", got)
 	}
 
@@ -402,7 +402,7 @@ func TestServicePropertiesAndCommands(t *testing.T) {
 	sig = waitSignal(t, signals, func(s *dbus.Signal) bool {
 		return s.Name == PlayerInterface+".Seeked"
 	})
-	if got, ok := sig.Body[0].(int64); !ok || got != int64((15*time.Second).Microseconds()) {
+	if got, ok := sig.Body[0].(int64); !ok || got != (15*time.Second).Microseconds() {
 		t.Fatalf("Seeked body = %#v", sig.Body)
 	}
 
@@ -423,7 +423,7 @@ func TestServicePropertiesAndCommands(t *testing.T) {
 	sig = waitSignal(t, signals, func(s *dbus.Signal) bool {
 		return s.Name == PlayerInterface+".Seeked"
 	})
-	if got, ok := sig.Body[0].(int64); !ok || got != int64(time.Second.Microseconds()) {
+	if got, ok := sig.Body[0].(int64); !ok || got != time.Second.Microseconds() {
 		t.Fatalf("Seeked body = %#v", sig.Body)
 	}
 	negativePos := obj.Call(PlayerInterface+".SetPosition", 0, trackPath(track.VideoID), int64(-1)).Err

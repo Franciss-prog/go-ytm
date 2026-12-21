@@ -3,21 +3,40 @@ package cli
 import (
 	"context"
 	"encoding/json"
+	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/Franciss-Prog/go-ytm/internal/ipc"
+	"github.com/Franciss-Prog/go-ytm/internal/platform"
 	"github.com/Franciss-Prog/go-ytm/internal/ytmusic"
 )
 
+// shortRuntimeDir returns a temporary runtime directory whose IPC socket path
+// stays under platform.MaxSocketPath (macOS t.TempDir paths are too long).
+func shortRuntimeDir(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "ytm")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.RemoveAll(dir) })
+	return dir
+}
+
 // fakeTUI serves IPC commands with handler and returns an XDG_RUNTIME_DIR to
-// hand to run() (the CLI dials $XDG_RUNTIME_DIR/ytm-go/ipc.sock).
+// hand to run() (the CLI dials the platform's IPC socket path).
 func fakeTUI(t *testing.T, handler ipc.Handler) string {
 	t.Helper()
-	rt := t.TempDir()
-	ln, err := ipc.Listen(filepath.Join(rt, "ytm-go", "ipc.sock"))
+	if runtime.GOOS == "windows" {
+		t.Skip("control tests simulate GOOS=linux; IPC transport is a Windows named pipe")
+	}
+	rt := shortRuntimeDir(t)
+	path := platform.Paths{Runtime: filepath.Join(rt, platform.AppName)}.IPCSocket(platform.Env{GOOS: runtime.GOOS})
+	ln, err := ipc.Listen(context.Background(), path)
 	if err != nil {
 		t.Fatalf("listen: %v", err)
 	}
@@ -67,8 +86,14 @@ func TestControlAcks(t *testing.T) {
 	rt := fakeTUI(t, rec.handle)
 	rtEnv := []string{"XDG_RUNTIME_DIR=" + rt}
 	cmds := []struct{ arg, cmd string }{
-		{"play", "play"}, {"pause", "pause"}, {"toggle", "toggle"}, {"next", "next"}, {"prev", "prev"},
-		{"like", "like"}, {"dislike", "dislike"}, {"unlike", "unlike"},
+		{"play", "play"},
+		{"pause", "pause"},
+		{"toggle", "toggle"},
+		{"next", "next"},
+		{"prev", "prev"},
+		{"like", "like"},
+		{"dislike", "dislike"},
+		{"unlike", "unlike"},
 	}
 	for _, c := range cmds {
 		r := run(t, runOpts{env: rtEnv}, c.arg, "--json")
@@ -96,7 +121,7 @@ func TestControlAcks(t *testing.T) {
 }
 
 func TestControlNotRunning(t *testing.T) {
-	rt := t.TempDir()
+	rt := shortRuntimeDir(t)
 	r := run(t, runOpts{env: []string{"XDG_RUNTIME_DIR=" + rt}}, "status")
 	if r.code != ExitNotRunning {
 		t.Fatalf("exit %d, want %d; stderr %q", r.code, ExitNotRunning, r.stderr)
