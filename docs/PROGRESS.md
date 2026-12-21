@@ -19,7 +19,7 @@ Last updated: 2026-12-21
 | M7 | session-cache-offline | **merged** 2026-11-22 | [#11](https://github.com/Franciss-prog/go-ytm/pull/11) | SQLite store (play/search history, cache index), session.json resume, shuffle_prefs.json lock, yt-dlp downloads + LRU audio cache, search history, Download action |
 | M8 | lyrics | **built**, PR open | branch `feat/lyrics` | YouTube timed/plain lyrics (Android client), LRCLIB fallback, LRC parse, lyrics pane (sync, 5 s pause, click-to-seek), transliteration (`T`, anyascii), BiDi |
 | M9 | cli-ipc | **built**, PR open | branch `feat/cli-ipc` | `internal/ipc` (protocol, whitelist, server, client, stale-socket and single-instance bind), `ytm history` / `history search`, `cache status` / `cache clear`, `stats`, TUI IPC server + handler, `play pause toggle next prev seek play-index like dislike unlike now status queue [add|clear] theme reload` |
-| M10 | mpris-media-keys | **in progress**, uncommitted | branch `feat/mpris-media-keys` | Linux MPRIS2 done: `internal/integrations/mpris` (export, Properties, Methods, `Publish`, `Seeked`), `internal/app/media.go` bridge (latest-wins snapshot, pump goroutine, Handler → `ui.MediaCommandMsg`), `ui/media.go` snapshot + commands, `doctor` Integrations → MPRIS. Desktop notifications done: `internal/integrations/notify` (Linux `org.freedesktop.Notifications`, macOS `osascript`, Windows PowerShell toast, no-op elsewhere), `internal/app/notify.go` bridge (track change → queue → pump, `[notifications]` format/timeout), `app.newMedia` composite. Verified live (see facts). Not started: macOS Now Playing / media keys, Windows SMTC / media keys |
+| M10 | mpris-media-keys | **built** (Linux verified; macOS/Windows compile-only) | branch `feat/mpris-media-keys` | Linux MPRIS2 done: `internal/integrations/mpris` (export, Properties, Methods, `Publish`, `Seeked`), `internal/app/media.go` bridge (latest-wins snapshot, pump goroutine, Handler → `ui.MediaCommandMsg`), `ui/media.go` snapshot + commands, `doctor` Integrations → MPRIS. Desktop notifications done: `internal/integrations/notify` (Linux `org.freedesktop.Notifications`, macOS `osascript`, Windows PowerShell toast, no-op elsewhere), `internal/app/notify.go` bridge (track change → queue → pump, `[notifications]` format/timeout), `app.newMedia` composite. macOS Now Playing + media keys: `internal/integrations/macos` (MediaPlayer via purego/objc: `setNowPlayingInfo`, playback state, remote commands) + `app/media_darwin.go`. Windows media keys: `internal/integrations/windows` (`RegisterHotKey` on a locked thread + message loop) + `app/media_windows.go`; no SMTC metadata. Verified live on Linux (see facts); macOS/Windows paths cross-compile and `go vet` only |
 | M11 | integrations | not started | | |
 | M11a | discord-rpc | **dropped → folded into M10** (2026-12-20, verified live) | | No own Discord client. Owner runs `music-discord-rpc` 0.8.0 (`music-discord-rpc.service`), reads MPRIS (incl. `mpris:artUrl` https thumbnail; `--disable-mpris-art-url` opts out) and posts Rich Presence. Service lists the player as `ytm-go` (Identity); allowlist via `-a ytm-go`. Live 2026-12-20: activity set for a track started in `ytm` |
 | M12 | polish-release | not started | | |
@@ -107,6 +107,9 @@ Last updated: 2026-12-21
 | 2026-12-20 | MPRIS is Linux-only at runtime (`runtime.GOOS != "linux"` → no-op); macOS/Windows media keys remain M10 work | 00 |
 | 2026-12-21 | Desktop notifications: track change only (VideoID changes while not stopped); summary `Now Playing`, body = `[notifications] format` (`{title}` `{artist}` joined by `, `, `{album}`; empty → title), `timeout_seconds` → `expire_timeout`; Linux calls `org.freedesktop.Notifications` via godbus (no notify-send subprocess), macOS `osascript`, Windows PowerShell WinRT toast (`-EncodedCommand`, PowerShell AUMID) | 00, 04 |
 | 2026-12-21 | `app.Media` is a composite (`multiMedia`): MPRIS and notifications each get the same `ui.MediaSnapshot`; notify bridge owns its backend close in the pump goroutine; no `doctor` item for notifications (spec 06 lists only MPRIS) | 01, 06 |
+| 2026-12-21 | `[mpris] enabled` is the OS media-integration switch on every platform (Linux MPRIS, macOS Now Playing/media keys, Windows media keys); no new config key. `app.platformMedia` is build-tagged per OS; the snapshot pump is shared (`snapshotPump`) | 00, 04 |
+| 2026-12-21 | macOS Now Playing uses purego/objc (MediaPlayer framework, no cgo): literal Now Playing dictionary keys (`title`, `artist`, `albumTitle`, `playbackDuration`, `elapsedPlaybackTime`, `playbackRate`), manual alloc/init + release + autorelease pool, remote commands as objc blocks; artwork not published | 01, 00 |
+| 2026-12-21 | Windows media keys = `RegisterHotKey` (MOD_NOREPEAT, VK_MEDIA_*) on a `LockOSThread` goroutine with a `GetMessageW` loop, woken with `PostThreadMessageW(WM_QUIT)` via `context.AfterFunc`; SMTC metadata not implemented | 00 |
 
 ## Verified facts (with how)
 
@@ -198,6 +201,9 @@ Last updated: 2026-12-21
   expire ms. `TestNotifyBridgeTrackChange` covers once-per-track, stopped/empty-ID skips and the
   pump/close ordering; `go test -race ./...` green; cross-builds windows/darwin/freebsd OK.
   macOS/Windows backends compile only (never run).
+- M10 cross-builds (2026-12-21): `GOOS=darwin` (amd64/arm64) and `GOOS=windows` (amd64/arm64)
+  build and `go vet` clean with the purego MediaPlayer and RegisterHotKey code; `GOOS=freebsd`
+  builds (no-op media); `go test -race ./...` green on Linux.
 
 ## Measurements (M0, local, Linux amd64, Go 1.27.4)
 
@@ -359,8 +365,16 @@ Last updated: 2026-12-21
   rendering (owner check).
 - M8: the pane lists the first artist only for LRCLIB; multi-artist credits may miss a match.
 - M8: no lyrics cache across tracks: going back to a track refetches.
-- M10: only MPRIS and notifications on Linux are done. macOS Now Playing + media keys and Windows
-  SMTC/media keys not started (no-cgo risk noted in spec 00).
+- M10: MPRIS and notifications are the only parts run live (Linux). macOS Now Playing/media keys and
+  Windows media keys are compile-only (`GOOS=darwin|windows go build/vet`), never executed; the
+  macOS package has a darwin-only test (`Open`/`Publish`/`Close`) that runs on macOS CI only.
+- M10: Windows exports no SMTC metadata (no system media flyout entry) and only the four
+  transport keys; it competes with any other app that already registered them. macOS publishes no
+  artwork; `MPRemoteCommandCenter` blocks call into Go from an Apple thread and send
+  `ui.MediaCommandMsg` via `prog.Send` (same caveat as MPRIS before program start).
+- M10: macOS `Open` dlopens Foundation + MediaPlayer and uses `MPNowPlayingInfoCenter`
+  `setPlaybackState:`; the literal dictionary keys are from Apple's documented string values, not
+  symbol lookup. Windows has no unit test (no Windows CI runner with a message loop harness).
 - M10: notifications fire on track change only (no pause/resume/focus check); macOS `osascript`
   and Windows PowerShell toast backends are compile-checked only, never run. Windows toast relies
   on the PowerShell AUMID and ignores `timeout_seconds`. No doctor check for notifications.

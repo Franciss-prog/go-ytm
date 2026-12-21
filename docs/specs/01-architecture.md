@@ -35,6 +35,7 @@ Status: **draft**, persistence implemented in M7 · Depends on: 00
 | File watch | `github.com/fsnotify/fsnotify` | v1.10.1 | |
 | Color math | `github.com/lucasb-eyer/go-colorful` | v1.4.1 | OKLCH conversion is implemented in-house (~60 LOC) if not present; checked in M4b |
 | D-Bus (M10) | `github.com/godbus/dbus/v5` | v5.2.4 | |
+| ObjC runtime (M10, macOS) | `github.com/ebitengine/purego` | v0.11.3 | `objc` subpackage: `Send`, `NewBlock`, `RegisterName`; dlopen, no cgo |
 | Windows pipes | `github.com/Microsoft/go-winio` | v0.6.4 | named pipes for mpv IPC + ytm IPC |
 | UI test harness | `github.com/charmbracelet/x/exp/teatest/v2` | v2.0.0-20261101151554-27ecf3e4d454 | test-only; `NewTestModel`, `WithInitialTermSize`, `FinalModel` (M4); requires `charm.land/bubbletea/v2` |
 | Golden files | `github.com/charmbracelet/x/exp/golden` | v0.0.0-20251109135125-8916d276318f | test-only, already required by teatest; `RequireEqual` + `-update` |

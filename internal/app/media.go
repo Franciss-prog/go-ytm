@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"log/slog"
-	"runtime"
 	"sync"
 	"time"
 
@@ -15,14 +14,15 @@ import (
 	"github.com/Franciss-Prog/go-ytm/internal/ui"
 )
 
-// Media is the OS media integration (MPRIS on Linux): it publishes what is
-// playing and forwards desktop media controls to the TUI.
+// Media is the OS media integration (MPRIS on Linux, Now Playing and media
+// keys on macOS, media keys on Windows): it publishes what is playing and
+// forwards desktop media controls to the TUI.
 type Media interface {
 	ui.Media
 	// Start exports the service once the program exists. Goroutines and
 	// commands the service starts or runs are tracked in wg.
 	Start(ctx context.Context, prog *tea.Program, wg *sync.WaitGroup)
-	// Close releases the D-Bus name and connection.
+	// Close releases the platform resources.
 	Close()
 }
 
@@ -56,10 +56,14 @@ func (m multiMedia) Close() {
 
 // newMedia builds the OS integrations the config enables. A missing D-Bus
 // session bus or notification daemon only logs: playback keeps working.
+// [mpris] enabled is the switch for the OS media integration on every
+// platform (MPRIS, macOS Now Playing/media keys, Windows media keys).
 func newMedia(cfg config.Config, log *slog.Logger) Media {
 	var parts multiMedia
 	if cfg.MPRIS.Enabled {
-		parts = append(parts, newMPRISBridge(log))
+		if m := platformMedia(log); m != nil {
+			parts = append(parts, m)
+		}
 	}
 	if cfg.Notifications.Enabled {
 		if backend, err := notify.Open(notify.Options{Log: log}); err != nil {
@@ -74,70 +78,79 @@ func newMedia(cfg config.Config, log *slog.Logger) Media {
 	return parts
 }
 
-// mprisBridge decouples the Update loop from D-Bus: Publish stores the
+// snapshotPump decouples the Update loop from OS calls: Publish stores the
 // latest snapshot and signals, a pump goroutine sends it to the service, so
-// a slow bus never delays a frame (spec 01, event bus rule).
-type mprisBridge struct {
-	log    *slog.Logger
+// a slow bus or framework never delays a frame (spec 01, event bus rule).
+type snapshotPump struct {
 	notify chan struct{}
 
 	mu     sync.Mutex
 	latest ui.MediaSnapshot
 	have   bool
+}
+
+func newSnapshotPump() *snapshotPump { return &snapshotPump{notify: make(chan struct{}, 1)} }
+
+// Publish keeps the latest snapshot; never blocks.
+func (p *snapshotPump) Publish(s ui.MediaSnapshot) {
+	p.mu.Lock()
+	p.latest, p.have = s, true
+	p.mu.Unlock()
+	select {
+	case p.notify <- struct{}{}:
+	default:
+	}
+}
+
+func (p *snapshotPump) take() (ui.MediaSnapshot, bool) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.have {
+		return ui.MediaSnapshot{}, false
+	}
+	p.have = false
+	return p.latest, true
+}
+
+// run calls send for each new snapshot until ctx ends.
+func (p *snapshotPump) run(ctx context.Context, wg *sync.WaitGroup, send func(ui.MediaSnapshot)) {
+	wg.Go(func() {
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-p.notify:
+				if s, ok := p.take(); ok {
+					send(s)
+				}
+			}
+		}
+	})
+}
+
+// mprisBridge exports the MPRIS2 service (Linux).
+type mprisBridge struct {
+	log *slog.Logger
+	*snapshotPump
 
 	svc       *mpris.Service
 	closeOnce sync.Once
 }
 
 func newMPRISBridge(log *slog.Logger) *mprisBridge {
-	return &mprisBridge{log: log, notify: make(chan struct{}, 1)}
-}
-
-// Publish keeps the latest snapshot; never blocks.
-func (b *mprisBridge) Publish(s ui.MediaSnapshot) {
-	b.mu.Lock()
-	b.latest, b.have = s, true
-	b.mu.Unlock()
-	select {
-	case b.notify <- struct{}{}:
-	default:
-	}
-}
-
-func (b *mprisBridge) take() (ui.MediaSnapshot, bool) {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if !b.have {
-		return ui.MediaSnapshot{}, false
-	}
-	b.have = false
-	return b.latest, true
+	return &mprisBridge{log: log, snapshotPump: newSnapshotPump()}
 }
 
 // Start opens the session bus and exports org.mpris.MediaPlayer2.ytmgo. A
 // missing bus or a name conflict only logs: playback keeps working.
 func (b *mprisBridge) Start(ctx context.Context, prog *tea.Program, wg *sync.WaitGroup) {
-	if runtime.GOOS != "linux" {
-		return
-	}
 	svc, err := mpris.Open(mpris.Options{Handler: mprisCommands{prog: prog}, Log: b.log})
 	if err != nil {
 		b.log.Warn("mpris unavailable; desktop media controls are off", "err", err)
 		return
 	}
 	b.svc = svc
-	wg.Go(func() {
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case <-b.notify:
-				if s, ok := b.take(); ok {
-					svc.Publish(toMPRIS(s))
-				}
-			}
-		}
-	})
+	b.run(ctx, wg, func(s ui.MediaSnapshot) { svc.Publish(toMPRIS(s)) })
 }
 
 // Close releases the bus name and connection.
