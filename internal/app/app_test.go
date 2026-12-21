@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"log/slog"
@@ -16,6 +17,7 @@ import (
 	"go.uber.org/goleak"
 
 	"github.com/Franciss-Prog/go-ytm/internal/config"
+	"github.com/Franciss-Prog/go-ytm/internal/ipc"
 	"github.com/Franciss-Prog/go-ytm/internal/platform"
 	"github.com/Franciss-Prog/go-ytm/internal/player"
 	"github.com/Franciss-Prog/go-ytm/internal/store"
@@ -24,7 +26,11 @@ import (
 	"github.com/Franciss-Prog/go-ytm/internal/ytmusic"
 )
 
-func TestMain(m *testing.M) { goleak.VerifyTestMain(m) }
+// TestMain ignores go-winio's process-wide IO completion goroutine, which
+// never exits once a named pipe is used (Windows).
+func TestMain(m *testing.M) {
+	goleak.VerifyTestMain(m, goleak.IgnoreAnyFunction("github.com/Microsoft/go-winio.ioCompletionProcessor"))
+}
 
 // eventPlayer is a fake whose event channel closes on Close, like the
 // real controller.
@@ -66,6 +72,7 @@ func testOptions(t *testing.T, in io.Reader) (Options, *eventPlayer) {
 		In:        in, Out: io.Discard, Env: []string{"TERM=xterm-256color"},
 		LookPath:       func(string) (string, error) { return "/usr/bin/mpv", nil },
 		NewPlayer:      func(context.Context, player.Options) player.Player { return fp },
+		Media:          noopMedia{},
 		ProgramOptions: []tea.ProgramOption{tea.WithWindowSize(80, 24)},
 	}, fp
 }
@@ -197,5 +204,88 @@ func TestRunRestoresAndSavesSession(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(data, store.DBFile)); err != nil {
 		t.Errorf("store not created: %v", err)
+	}
+}
+
+// TestIPCSocket drives a running TUI over the control socket: status, a
+// refused command while nothing plays, and a clean quit.
+func TestIPCSocket(t *testing.T) {
+	pr, pw := io.Pipe()
+	defer func() { _ = pw.Close(); _ = pr.Close() }()
+	o, _ := testOptions(t, pr)
+	if err := os.MkdirAll(o.Paths.Runtime, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	errc := make(chan error, 1)
+	go func() { errc <- Run(context.Background(), o) }()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	sock := o.Paths.IPCSocket(platform.DefaultEnv())
+	call := func(cmd string, args any) (json.RawMessage, error) {
+		var c *ipc.Client
+		var err error
+		for deadline := time.Now().Add(5 * time.Second); c == nil; {
+			c, err = ipc.Dial(ctx, sock)
+			if err == nil {
+				break
+			}
+			if time.Now().After(deadline) {
+				t.Fatalf("IPC socket not up: %v", err)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+		defer func() { _ = c.Close() }()
+		return c.Call(ctx, cmd, args)
+	}
+	raw, err := call("status", nil)
+	if err != nil {
+		t.Fatalf("status: %v", err)
+	}
+	var st map[string]any
+	if err := json.Unmarshal(raw, &st); err != nil {
+		t.Fatalf("status reply %s: %v", raw, err)
+	}
+	if st["state"] != "stopped" || st["queue_length"] != float64(0) || st["position_in_queue"] != float64(-1) {
+		t.Errorf("status = %v", st)
+	}
+	if _, err := call("play", nil); err == nil {
+		t.Error("play while nothing is loaded succeeded")
+	} else {
+		var f *ipc.Fault
+		if !errors.As(err, &f) || f.Code != ipc.CodeNotPlaying {
+			t.Errorf("play while idle: %v, want %s", err, ipc.CodeNotPlaying)
+		}
+	}
+	if _, err := call("queue_add", map[string]any{"ids": []string{"vid1"}}); err != nil {
+		t.Fatalf("queue_add: %v", err)
+	}
+	raw, err = call("queue", nil)
+	if err != nil {
+		t.Fatalf("queue: %v", err)
+	}
+	var q struct {
+		Current int               `json:"current"`
+		Items   []json.RawMessage `json:"items"`
+	}
+	if err := json.Unmarshal(raw, &q); err != nil {
+		t.Fatalf("queue reply %s: %v", raw, err)
+	}
+	if q.Current != 0 || len(q.Items) != 1 {
+		t.Errorf("queue = %+v, want current 0 and one item", q)
+	}
+	if _, err := call("queue_clear", nil); err != nil {
+		t.Fatalf("queue_clear: %v", err)
+	}
+	if _, err := pw.Write([]byte("q")); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-errc:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("Run did not return after q")
 	}
 }

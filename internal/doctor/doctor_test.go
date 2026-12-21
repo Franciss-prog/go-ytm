@@ -62,6 +62,22 @@ func find(t *testing.T, r style.Report, section, label string) style.Item {
 	return style.Item{}
 }
 
+func TestIntegrationsMPRIS(t *testing.T) {
+	d := baseDeps(t)
+	d.SessionBus = func() error { return nil }
+	if it := find(t, Run(context.Background(), d), "Integrations", "MPRIS"); it.Status != style.StatusOK || it.Value != "session bus reachable" {
+		t.Errorf("reachable: %+v", it)
+	}
+	d.SessionBus = func() error { return errors.New("no bus") }
+	if it := find(t, Run(context.Background(), d), "Integrations", "MPRIS"); it.Status != style.StatusWarn || it.Value != "session bus unreachable" {
+		t.Errorf("unreachable: %+v", it)
+	}
+	d.Config.MPRIS.Enabled = false
+	if it := find(t, Run(context.Background(), d), "Integrations", "MPRIS"); it.Status != style.StatusInfo {
+		t.Errorf("disabled: %+v", it)
+	}
+}
+
 func TestAllGood(t *testing.T) {
 	r := Run(context.Background(), baseDeps(t))
 	if f, w := r.Counts(); f != 0 || w != 0 {

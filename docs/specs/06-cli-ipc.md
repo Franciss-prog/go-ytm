@@ -161,7 +161,8 @@ ASCII icon fallback: `[ok]`, `[!!]`, `[x]`.
 - Framing: newline-delimited JSON, one request per connection.
   Request `{"v":1,"id":"<rand>","cmd":"seek","args":{"value":"+10"}}`;
   Response `{"v":1,"id":"…","ok":true,"data":{…}}` or `{"ok":false,"error":{"code":"not_playing","message":"…"}}`.
-- Whitelisted commands only (original set + `toggle`, `theme_reload`). Max message 64 KiB, client
+- Whitelisted commands only (original set + `toggle`, `theme_reload`). Max message 1 MiB (the
+  original's 64 KiB does not fit a 200-track `queue` reply with full track fields), client
   timeout 5 s (as original).
 - Single instance: TUI startup dials the socket; if a peer answers `ping`, refuse to start (exit 1,
   "ytm-go is already running"); if stale, remove and bind.

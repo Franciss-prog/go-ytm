@@ -17,7 +17,29 @@ func newThemeCmd(a *App) *cobra.Command {
 		Short: "Inspect the active theme",
 		Args:  usageArgs(cobra.NoArgs),
 	}
-	cmd.AddCommand(newThemeShowCmd(a))
+	cmd.AddCommand(newThemeShowCmd(a), newThemeReloadCmd(a))
+	return cmd
+}
+
+// newThemeReloadCmd asks the running player to re-resolve its theme (IPC;
+// spec 06). A broken palette file keeps the current colors inside the TUI.
+func newThemeReloadCmd(a *App) *cobra.Command {
+	var asJSON bool
+	cmd := &cobra.Command{
+		Use:     "reload",
+		Short:   "Ask the running player to reload its theme",
+		Long:    "Re-resolves the configured palette source in the running player, as a wallpaper change would.",
+		Example: "ytm theme reload\n" + "ytm theme reload --json",
+		Args:    usageArgs(cobra.NoArgs),
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			raw, err := a.ipcCall(cmd.Context(), "theme_reload", nil)
+			if err != nil {
+				return err
+			}
+			return a.printAck(raw, "Theme reloaded", asJSON)
+		},
+	}
+	addJSONFlag(cmd.Flags(), &asJSON)
 	return cmd
 }
 

@@ -15,6 +15,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime/debug"
+	"strings"
 	"sync"
 	"time"
 
@@ -22,10 +23,13 @@ import (
 	"github.com/charmbracelet/colorprofile"
 
 	"github.com/Franciss-Prog/go-ytm/internal/art"
+	"github.com/Franciss-Prog/go-ytm/internal/buildinfo"
 	"github.com/Franciss-Prog/go-ytm/internal/cache"
 	"github.com/Franciss-Prog/go-ytm/internal/clock"
 	"github.com/Franciss-Prog/go-ytm/internal/config"
+	"github.com/Franciss-Prog/go-ytm/internal/ipc"
 	"github.com/Franciss-Prog/go-ytm/internal/keys"
+	"github.com/Franciss-Prog/go-ytm/internal/lyrics"
 	"github.com/Franciss-Prog/go-ytm/internal/platform"
 	"github.com/Franciss-Prog/go-ytm/internal/player"
 	"github.com/Franciss-Prog/go-ytm/internal/store"
@@ -78,10 +82,15 @@ type Options struct {
 	Resolver stream.Resolver
 	// Art fetches cover art (nil: over HTTP).
 	Art art.Fetcher
+	// Lyrics finds lyrics (nil: YouTube Music via API, then LRCLIB).
+	Lyrics ui.LyricsFinder
 	// Audio is the visualizer's capture (nil: pw-cat when available).
 	Audio viz.Source
 	// ProgramOptions are appended (tests pass tea.WithInput etc.).
 	ProgramOptions []tea.ProgramOption
+	// Media is the OS media integration (nil: MPRIS when [mpris].enabled
+	// and desktop notifications when [notifications].enabled).
+	Media Media
 }
 
 // Run starts the TUI and blocks until it quits and everything has shut
@@ -99,6 +108,17 @@ func Run(ctx context.Context, o Options) error {
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+
+	// Local control socket (spec 06): one TUI per user. A live peer refuses
+	// the start; ipc.Listen replaces a stale socket.
+	ipcLn, err := ipc.Listen(ctx, o.Paths.IPCSocket(platform.DefaultEnv()))
+	if err != nil {
+		if strings.Contains(err.Error(), "in use") {
+			return errors.New("ytm-go is already running")
+		}
+		return err
+	}
+	defer func() { _ = ipcLn.Close() }()
 
 	km, kdiags := keys.LoadFile(o.Paths.KeymapFile())
 	toasts := startupToasts(o.ConfigDiags, kdiags)
@@ -161,14 +181,19 @@ func Run(ctx context.Context, o Options) error {
 		spectrum = viz.New(src, spectrumBands, func(l []float64) { prog.Send(ui.SpectrumMsg{Levels: l}) }, o.Log)
 	}
 
+	media := o.Media
+	if media == nil {
+		media = newMedia(o.Config, o.Log)
+	}
 	um := ui.New(ui.Options{
 		Config: o.Config, Keymap: km, KeymapPath: o.Paths.KeymapFile(),
 		Theme: o.Theme.Theme, NoColor: o.NoColor, Player: pl, Log: o.Log, Toasts: toasts, Context: ctx,
 		Themes:     themeService{m: themes, configDir: o.ThemeSpec.ConfigDir, home: o.ThemeSpec.Home},
 		ConfigPath: o.Paths.ConfigFile(), PatchConfig: config.Patch, Profile: o.Profile,
 		Streams: uiStreams(streams, loc.cache), Prefetch: prefetch, API: o.API, SignedIn: o.SignedIn,
-		Art: artFetcher(o.Art), Spectrum: uiSpectrum(spectrum),
+		Art: artFetcher(o.Art), Spectrum: uiSpectrum(spectrum), Lyrics: lyricsFinder(o.Lyrics, o.API),
 		Local: loc.local(), Downloads: loc.downloads(), Session: loc.session, ShuffleLocks: loc.locks(),
+		Media: media,
 	})
 	var model tea.Model = um
 	if o.TraceFrames {
@@ -190,6 +215,9 @@ func Run(ctx context.Context, o Options) error {
 	// Player events → program. Send blocks until the program starts and
 	// is a no-op after it exits (tea docs), so this cannot deadlock.
 	var wg sync.WaitGroup
+	media.Start(ctx, prog, &wg)
+	ipcSrv := ipc.NewServer(ipcLn, ipcHandler(prog), o.Log)
+	wg.Go(func() { guard(o, "ipc-server", func() { _ = ipcSrv.Serve() }) }) //nolint:contextcheck // Serve owns its connections
 	if pl != nil {
 		events := pl.Events()
 		wg.Go(func() {
@@ -227,6 +255,10 @@ func Run(ctx context.Context, o Options) error {
 		}
 	}
 	prefetch.Close()
+	if err := ipcSrv.Close(); err != nil {
+		o.Log.Warn("ipc shutdown", "err", err)
+	}
+	media.Close()
 	if err := streams.Close(sctx); err != nil { //nolint:contextcheck // shutdown budget
 		o.Log.Warn("stream resolver shutdown", "err", err)
 	}
@@ -242,6 +274,22 @@ func Run(ctx context.Context, o Options) error {
 		return fmt.Errorf("tui: %w", runErr)
 	}
 	return nil
+}
+
+// ipcHandler forwards a CLI control command into the running TUI and waits
+// for the model's answer (spec 06: the reply follows acceptance, so it does
+// not wait for playback or account writes to finish).
+func ipcHandler(prog *tea.Program) ipc.Handler {
+	return func(ctx context.Context, req ipc.Request) (any, error) {
+		reply := make(chan ui.IPCReply, 1)
+		prog.Send(ui.IPCRequestMsg{Cmd: req.Cmd, Args: req.Args, Reply: reply})
+		select {
+		case r := <-reply:
+			return r.Data, r.Err
+		case <-ctx.Done():
+			return nil, ipc.Faultf(ipc.CodeInternal, "%s: no answer from the TUI", req.Cmd)
+		}
+	}
 }
 
 // themeService adapts the theme manager to the UI's [theme] settings.
@@ -335,6 +383,24 @@ func artFetcher(f art.Fetcher) art.Fetcher {
 		return f
 	}
 	return art.HTTPFetcher{Client: &http.Client{Timeout: artTimeout}}
+}
+
+// lyricsTimeout bounds one LRCLIB lookup.
+const lyricsTimeout = 10 * time.Second
+
+func lyricsFinder(f ui.LyricsFinder, api ytmusic.Client) ui.LyricsFinder {
+	if f != nil {
+		return f
+	}
+	lf := lyrics.Finder{LRCLIB: &lyrics.LRCLIB{
+		Client: &http.Client{Timeout: lyricsTimeout},
+		// LRCLIB asks clients to identify themselves (lrclib.net/docs.txt).
+		UserAgent: "ytm-go/" + buildinfo.Get().Version + " (https://github.com/Franciss-Prog/go-ytm)",
+	}}
+	if api != nil {
+		lf.YT = api
+	}
+	return lf
 }
 
 // uiSpectrum avoids handing the UI a typed nil.

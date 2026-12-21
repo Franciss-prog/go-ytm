@@ -1,7 +1,7 @@
 // Package doctor gathers diagnostics for `ytm doctor`.
 //
-// Sections: environment, paths, auth, config, theme. Integrations and
-// recent errors arrive with their milestones (docs/specs/06-cli-ipc.md).
+// Sections: environment, paths, auth, config, theme, integrations. Recent
+// errors arrive with their milestones (docs/specs/06-cli-ipc.md).
 package doctor
 
 import (
@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/charmbracelet/colorprofile"
+	"github.com/godbus/dbus/v5"
 
 	"github.com/Franciss-Prog/go-ytm/internal/auth"
 	"github.com/Franciss-Prog/go-ytm/internal/buildinfo"
@@ -43,17 +44,33 @@ type Deps struct {
 	Theme    theme.Result         // how the theme resolved
 	// YtDlpBinary overrides PATH lookup ([yt_dlp] binary).
 	YtDlpBinary string
+	// SessionBus reports whether the D-Bus session bus is reachable
+	// (nil: skip the Integrations section, e.g. outside Linux).
+	SessionBus func() error
 }
 
 // RealDeps returns Deps backed by the OS.
 func RealDeps() Deps {
-	return Deps{
+	d := Deps{
 		LookPath: exec.LookPath,
 		Version:  runVersion,
 		Stat:     os.Stat,
 		Build:    buildinfo.Get(),
 		Env:      platform.DefaultEnv(),
 	}
+	if runtime.GOOS == "linux" {
+		d.SessionBus = sessionBus
+	}
+	return d
+}
+
+// sessionBus reports whether the D-Bus session bus is reachable.
+func sessionBus() error {
+	conn, err := dbus.ConnectSessionBus()
+	if err != nil {
+		return err
+	}
+	return conn.Close()
 }
 
 func runVersion(ctx context.Context, path string, args ...string) (string, error) {
@@ -70,17 +87,42 @@ func runVersion(ctx context.Context, path string, args ...string) (string, error
 // Run builds the report.
 func Run(ctx context.Context, d Deps) style.Report {
 	b := d.Build
-	return style.Report{
-		Title: "ytm-go doctor",
-		Meta:  fmt.Sprintf("%s · %s/%s", b.Version, b.OS, b.Arch),
-		Sections: []style.Section{
-			environment(ctx, d),
-			paths(d),
-			authSection(d),
-			configSection(d),
-			themeSection(d),
-		},
+	sections := []style.Section{
+		environment(ctx, d),
+		paths(d),
+		authSection(d),
+		configSection(d),
+		themeSection(d),
 	}
+	if s := integrations(d); s != nil {
+		sections = append(sections, *s)
+	}
+	return style.Report{
+		Title:    "ytm-go doctor",
+		Meta:     fmt.Sprintf("%s · %s/%s", b.Version, b.OS, b.Arch),
+		Sections: sections,
+	}
+}
+
+// integrations checks the desktop integration probes (spec 06).
+func integrations(d Deps) *style.Section {
+	if d.SessionBus == nil {
+		return nil
+	}
+	it := style.Item{Label: "MPRIS"}
+	switch err := d.SessionBus(); {
+	case !d.Config.MPRIS.Enabled:
+		it.Status = style.StatusInfo
+		it.Value = "disabled ([mpris] enabled = false)"
+	case err != nil:
+		it.Status = style.StatusWarn
+		it.Value = "session bus unreachable"
+		it.Detail = "desktop media controls and Discord presence need a D-Bus session"
+	default:
+		it.Status = style.StatusOK
+		it.Value = "session bus reachable"
+	}
+	return &style.Section{Name: "Integrations", Items: []style.Item{it}}
 }
 
 func environment(ctx context.Context, d Deps) style.Section {
