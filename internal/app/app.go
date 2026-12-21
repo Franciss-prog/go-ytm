@@ -88,6 +88,9 @@ type Options struct {
 	Audio viz.Source
 	// ProgramOptions are appended (tests pass tea.WithInput etc.).
 	ProgramOptions []tea.ProgramOption
+	// Media is the OS media integration (nil: MPRIS when [mpris].enabled
+	// and desktop notifications when [notifications].enabled).
+	Media Media
 }
 
 // Run starts the TUI and blocks until it quits and everything has shut
@@ -178,6 +181,10 @@ func Run(ctx context.Context, o Options) error {
 		spectrum = viz.New(src, spectrumBands, func(l []float64) { prog.Send(ui.SpectrumMsg{Levels: l}) }, o.Log)
 	}
 
+	media := o.Media
+	if media == nil {
+		media = newMedia(o.Config, o.Log)
+	}
 	um := ui.New(ui.Options{
 		Config: o.Config, Keymap: km, KeymapPath: o.Paths.KeymapFile(),
 		Theme: o.Theme.Theme, NoColor: o.NoColor, Player: pl, Log: o.Log, Toasts: toasts, Context: ctx,
@@ -186,6 +193,7 @@ func Run(ctx context.Context, o Options) error {
 		Streams: uiStreams(streams, loc.cache), Prefetch: prefetch, API: o.API, SignedIn: o.SignedIn,
 		Art: artFetcher(o.Art), Spectrum: uiSpectrum(spectrum), Lyrics: lyricsFinder(o.Lyrics, o.API),
 		Local: loc.local(), Downloads: loc.downloads(), Session: loc.session, ShuffleLocks: loc.locks(),
+		Media: media,
 	})
 	var model tea.Model = um
 	if o.TraceFrames {
@@ -207,6 +215,7 @@ func Run(ctx context.Context, o Options) error {
 	// Player events → program. Send blocks until the program starts and
 	// is a no-op after it exits (tea docs), so this cannot deadlock.
 	var wg sync.WaitGroup
+	media.Start(ctx, prog, &wg)
 	ipcSrv := ipc.NewServer(ipcLn, ipcHandler(prog), o.Log)
 	wg.Go(func() { guard(o, "ipc-server", func() { _ = ipcSrv.Serve() }) })
 	if pl != nil {
@@ -249,6 +258,7 @@ func Run(ctx context.Context, o Options) error {
 	if err := ipcSrv.Close(); err != nil {
 		o.Log.Warn("ipc shutdown", "err", err)
 	}
+	media.Close()
 	if err := streams.Close(sctx); err != nil { //nolint:contextcheck // shutdown budget
 		o.Log.Warn("stream resolver shutdown", "err", err)
 	}

@@ -68,6 +68,7 @@ func testOptions(t *testing.T, in io.Reader) (Options, *eventPlayer) {
 		In:        in, Out: io.Discard, Env: []string{"TERM=xterm-256color"},
 		LookPath:       func(string) (string, error) { return "/usr/bin/mpv", nil },
 		NewPlayer:      func(context.Context, player.Options) player.Player { return fp },
+		Media:          noopMedia{},
 		ProgramOptions: []tea.ProgramOption{tea.WithWindowSize(80, 24)},
 	}, fp
 }

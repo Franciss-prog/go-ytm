@@ -80,6 +80,8 @@ type Options struct {
 	ShuffleLocks ShuffleLocks
 	// Lyrics finds lyrics for the lyrics pane (nil: unavailable).
 	Lyrics LyricsFinder
+	// Media publishes playback state to the OS (nil: none).
+	Media Media
 }
 
 // Local is the on-disk history (*store.DB). Its methods block: the model
@@ -180,6 +182,8 @@ type Model struct {
 	lyr   lyricsState
 
 	scrubSeq uint64 // bumps per wheel tick on the progress bar
+
+	mediaLast MediaSnapshot // last state published to Media
 }
 
 // New builds the root model.
@@ -298,6 +302,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if h := m.syncHover(); h != nil {
 		cmd = tea.Batch(cmd, h)
 	}
+	m.syncMedia()
 	return m, cmd
 }
 
@@ -351,6 +356,8 @@ func (m *Model) update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case PlayerEventMsg:
 		cmd := m.playerEvent(msg.Event)
 		return m, cmd
+	case MediaCommandMsg:
+		return m, m.mediaCommand(msg)
 	case IPCRequestMsg:
 		data, err, cmd := m.ipcCommand(msg.Cmd, msg.Args)
 		if msg.Reply != nil {

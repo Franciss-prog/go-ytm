@@ -1,6 +1,6 @@
 # Progress
 
-Last updated: 2026-11-22
+Last updated: 2026-12-21
 
 ## Milestones
 
@@ -19,8 +19,9 @@ Last updated: 2026-11-22
 | M7 | session-cache-offline | **merged** 2026-11-22 | [#11](https://github.com/Franciss-prog/go-ytm/pull/11) | SQLite store (play/search history, cache index), session.json resume, shuffle_prefs.json lock, yt-dlp downloads + LRU audio cache, search history, Download action |
 | M8 | lyrics | **built**, PR open | branch `feat/lyrics` | YouTube timed/plain lyrics (Android client), LRCLIB fallback, LRC parse, lyrics pane (sync, 5 s pause, click-to-seek), transliteration (`T`, anyascii), BiDi |
 | M9 | cli-ipc | **built**, PR open | branch `feat/cli-ipc` | `internal/ipc` (protocol, whitelist, server, client, stale-socket and single-instance bind), `ytm history` / `history search`, `cache status` / `cache clear`, `stats`, TUI IPC server + handler, `play pause toggle next prev seek play-index like dislike unlike now status queue [add|clear] theme reload` |
-| M10 | mpris-media-keys | not started | | |
+| M10 | mpris-media-keys | **in progress**, uncommitted | branch `feat/mpris-media-keys` | Linux MPRIS2 done: `internal/integrations/mpris` (export, Properties, Methods, `Publish`, `Seeked`), `internal/app/media.go` bridge (latest-wins snapshot, pump goroutine, Handler → `ui.MediaCommandMsg`), `ui/media.go` snapshot + commands, `doctor` Integrations → MPRIS. Desktop notifications done: `internal/integrations/notify` (Linux `org.freedesktop.Notifications`, macOS `osascript`, Windows PowerShell toast, no-op elsewhere), `internal/app/notify.go` bridge (track change → queue → pump, `[notifications]` format/timeout), `app.newMedia` composite. Verified live (see facts). Not started: macOS Now Playing / media keys, Windows SMTC / media keys |
 | M11 | integrations | not started | | |
+| M11a | discord-rpc | **dropped → folded into M10** (2026-12-20, verified live) | | No own Discord client. Owner runs `music-discord-rpc` 0.8.0 (`music-discord-rpc.service`), reads MPRIS (incl. `mpris:artUrl` https thumbnail; `--disable-mpris-art-url` opts out) and posts Rich Presence. Service lists the player as `ytm-go` (Identity); allowlist via `-a ytm-go`. Live 2026-12-20: activity set for a track started in `ytm` |
 | M12 | polish-release | not started | | |
 
 ## Decisions
@@ -100,6 +101,12 @@ Last updated: 2026-11-22
 | 2026-11-22 | Click on a synced lyric line seeks (from the original; spec 05 did not list it) | 05 |
 | 2026-12-19 | IPC max message 64 KiB → 1 MiB: 200-track `queue` reply with full track fields did not fit (live run); Windows pipe buffers stay 64 KiB | 06 |
 | 2026-12-19 | `queue add ID…` carries only IDs: the wire track is `{VideoID, Title: id}` (client has no single-track fetch) | 03, 06 |
+| 2026-12-20 | M11a Discord RPC dropped: owner runs `music-discord-rpc` 0.8.0, which reads MPRIS; no own Discord client needed. MPRIS must be metadata-complete | 00, 04 |
+| 2026-12-20 | MPRIS bridge decouples Update from D-Bus: `ui.Media.Publish` stores latest snapshot only, a wg-tracked pump calls `Service.Publish`; MPRIS Handler → `ui.MediaCommandMsg` via `prog.Send` | 01 |
+| 2026-12-20 | `mpris:artUrl` = YouTube thumbnail https URL (`art.URL(..., 400)`), no cover file written; `music-discord-rpc` documents YouTube thumbnails for this | 00 |
+| 2026-12-20 | MPRIS is Linux-only at runtime (`runtime.GOOS != "linux"` → no-op); macOS/Windows media keys remain M10 work | 00 |
+| 2026-12-21 | Desktop notifications: track change only (VideoID changes while not stopped); summary `Now Playing`, body = `[notifications] format` (`{title}` `{artist}` joined by `, `, `{album}`; empty → title), `timeout_seconds` → `expire_timeout`; Linux calls `org.freedesktop.Notifications` via godbus (no notify-send subprocess), macOS `osascript`, Windows PowerShell WinRT toast (`-EncodedCommand`, PowerShell AUMID) | 00, 04 |
+| 2026-12-21 | `app.Media` is a composite (`multiMedia`): MPRIS and notifications each get the same `ui.MediaSnapshot`; notify bridge owns its backend close in the pump goroutine; no `doctor` item for notifications (spec 06 lists only MPRIS) | 01, 06 |
 
 ## Verified facts (with how)
 
@@ -177,6 +184,20 @@ Last updated: 2026-11-22
   songs); Liked Songs lists the account's 6 likes; Recently Played lists real account plays.
 - Real binary in a PTY (110×30): renders, `?`/`j`/`g s`/backspace/`3+`/`q` work, alt screen
   entered and left, OSC 11 sets the root bg, exit 0, `--trace-frames` logs every frame.
+- MPRIS live (2026-12-20, real binary in tmux, scratch XDG dirs, signed out): owned
+  `org.mpris.MediaPlayer2.ytmgo`; `busctl` GetAll returned title/artists(2)/album/`mpris:length`
+  337581000 µs/`mpris:artUrl` (yt3.googleusercontent 400px)/`xesam:url`/`mpris:trackid`; Position
+  advanced 6.3→8.3 s; `Pause`→Paused, `Play`→Playing, `Set Volume 0.5`→TUI 50%, `LoopStatus
+  Playlist`, `Shuffle true`, `Seek +5 s`→+5.49 s; `Quit` exited the TUI and released the name.
+  `music-discord-rpc` logged `=> Set activity [playing]: Daft Punk - Instant Crush (feat. Julian
+  Casablancas)`; `--list-players` lists `ytm-go`. `ytm doctor` shows `[ok] MPRIS  session bus
+  reachable`. `go test -race ./...` all pass; cross-builds windows/darwin OK.
+- Notifications live (2026-12-21): `YTM_LIVE=1 go test -tags live -run Live ./internal/integrations/notify`
+  called the owner's session bus `org.freedesktop.Notifications` (swaync) and returned nil; the
+  unit test runs a fake daemon on a throwaway `dbus-daemon` and checks app name, summary, body and
+  expire ms. `TestNotifyBridgeTrackChange` covers once-per-track, stopped/empty-ID skips and the
+  pump/close ordering; `go test -race ./...` green; cross-builds windows/darwin/freebsd OK.
+  macOS/Windows backends compile only (never run).
 
 ## Measurements (M0, local, Linux amd64, Go 1.27.4)
 
@@ -338,3 +359,16 @@ Last updated: 2026-11-22
   rendering (owner check).
 - M8: the pane lists the first artist only for LRCLIB; multi-artist credits may miss a match.
 - M8: no lyrics cache across tracks: going back to a track refetches.
+- M10: only MPRIS and notifications on Linux are done. macOS Now Playing + media keys and Windows
+  SMTC/media keys not started (no-cgo risk noted in spec 00).
+- M10: notifications fire on track change only (no pause/resume/focus check); macOS `osascript`
+  and Windows PowerShell toast backends are compile-checked only, never run. Windows toast relies
+  on the PowerShell AUMID and ignores `timeout_seconds`. No doctor check for notifications.
+- M10: MPRIS verified only against `busctl` and `music-discord-rpc` 0.8.0; desktop panels
+  (GNOME/KDE), playerctl and `mpris-proxy` (Bluetooth) not driven. No D-Bus property-change
+  subscriber test beyond the service's own unit tests; introspect unavailable (godbus exports
+  no Introspectable).
+- M10: MPRIS `Stop` = pause + seek 0 (mpv has no stop command); `CanPlay/CanPause` are true
+  whenever a track is loaded; `mpris:artUrl` is a remote thumbnail URL, not `file://`.
+- M10: `TestRunQuitsAndShutsDown` etc. inject `noopMedia`; the real bridge runs only in manual
+  runs (no app-level D-Bus test on CI).
