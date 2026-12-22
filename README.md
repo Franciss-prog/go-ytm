@@ -11,6 +11,19 @@ MIT). The goal is the same features without the lag.
 **Status: 0.1.0.** You can search, browse your library, build a queue and listen. See
 [What works](#what-works) and [Not done yet](#not-done-yet).
 
+## Install
+
+Prebuilt binaries for Linux, macOS and Windows are on the
+[releases page](https://github.com/Franciss-Prog/go-ytm/releases/latest).
+All install methods also need [mpv](https://mpv.io/) and
+[yt-dlp](https://github.com/yt-dlp/yt-dlp) (plus a JavaScript runtime such as
+[deno](https://deno.com/) for yt-dlp).
+
+- **Arch Linux (AUR):** `yay -S ytm-go-bin` (or `ytm-go-git`)
+- **Homebrew:** `brew tap Franciss-Prog/tap && brew install ytm`
+- **Scoop:** `scoop bucket add franciss https://github.com/Franciss-Prog/scoop-bucket && scoop install ytm`
+- **Go:** `go install github.com/Franciss-Prog/go-ytm/cmd/ytm@latest`
+
 ## Quick start
 
 You need:
@@ -196,7 +209,7 @@ WezTerm: `window_background_opacity = 0.85`), then turn on `transparent = true` 
 
 ## Not done yet
 
-- Homebrew tap and Scoop bucket packages
+- Nix flake
 - Windows SMTC metadata (media keys only)
 
 The plan, milestone by milestone, is in [docs/PROGRESS.md](docs/PROGRESS.md), and the design

@@ -10,8 +10,8 @@ provides=('ytm-go')
 conflicts=('ytm-go-git')
 source_x86_64=("${pkgname}-${pkgver}-x86_64.tar.gz::${url}/releases/download/v${pkgver}/ytm_${pkgver}_linux_amd64.tar.gz")
 source_aarch64=("${pkgname}-${pkgver}-aarch64.tar.gz::${url}/releases/download/v${pkgver}/ytm_${pkgver}_linux_arm64.tar.gz")
-sha256sums_x86_64=('SKIP')
-sha256sums_aarch64=('SKIP')
+sha256sums_x86_64=('77196d1128f4e252ae88872804f21c4f02b0120022b0eaa1f230db112e43ea63')
+sha256sums_aarch64=('824be7ad91d904e289c5d1efd3eb1dbda2730beb38305d2b1f09e6bb6a41fea2')
 
 package() {
   install -Dm755 ytm "${pkgdir}/usr/bin/ytm"
