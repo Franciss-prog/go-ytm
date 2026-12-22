@@ -1,0 +1,11 @@
+# textual-dark: palette from Textual 8.2.8 BUILTIN_THEMES (ytm-player's theme set).
+[colors]
+bg = "#121212"
+fg = "#e0e0e0"
+surface = "#1e1e1e"
+accent = "#ffa62b"
+selected_bg = "#1e1e1e"
+selected_fg = "#e0e0e0"
+error = "#ba3c5b"
+warn = "#ffa62b"
+success = "#4EBF71"

@@ -1,0 +1,61 @@
+version: 2
+
+project_name: ytm
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: ytm
+    main: ./cmd/ytm
+    binary: ytm
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - linux
+      - darwin
+      - windows
+    goarch:
+      - amd64
+      - arm64
+    flags:
+      - -trimpath
+    ldflags:
+      - -s -w
+      - -X github.com/Franciss-Prog/go-ytm/internal/buildinfo.Version={{.Version}}
+      - -X github.com/Franciss-Prog/go-ytm/internal/buildinfo.Commit={{.ShortCommit}}
+      - -X github.com/Franciss-Prog/go-ytm/internal/buildinfo.Date={{.Date}}
+
+archives:
+  - id: default
+    formats:
+      - tar.gz
+    format_overrides:
+      - goos: windows
+        formats:
+          - zip
+    name_template: >-
+      {{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}
+
+checksum:
+  name_template: checksums.txt
+
+sboms:
+  - artifacts: archive
+
+changelog:
+  use: github
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^test:"
+      - "^chore:"
+
+release:
+  draft: true
+  prerelease: auto
+  footer: |
+    Install with `go install github.com/Franciss-Prog/go-ytm/cmd/ytm@{{ .Tag }}`
+    or download the archive for your platform below.

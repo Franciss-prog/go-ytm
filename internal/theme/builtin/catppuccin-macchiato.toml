@@ -1,0 +1,11 @@
+# catppuccin-macchiato: palette from Textual 8.2.8 BUILTIN_THEMES (ytm-player's theme set).
+[colors]
+bg = "#24273A"
+fg = "#CAD3F5"
+surface = "#363A4F"
+accent = "#F5BDE6"
+selected_bg = "#363A4F"
+selected_fg = "#CAD3F5"
+error = "#ED8796"
+warn = "#EED49F"
+success = "#A6DA95"

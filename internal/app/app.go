@@ -37,6 +37,7 @@ import (
 	"github.com/Franciss-Prog/go-ytm/internal/stream"
 	"github.com/Franciss-Prog/go-ytm/internal/theme"
 	"github.com/Franciss-Prog/go-ytm/internal/ui"
+	"github.com/Franciss-Prog/go-ytm/internal/update"
 	"github.com/Franciss-Prog/go-ytm/internal/viz"
 	"github.com/Franciss-Prog/go-ytm/internal/ytmusic"
 )
@@ -233,6 +234,23 @@ func Run(ctx context.Context, o Options) error {
 	wg.Go(func() { guard(o, "theme-manager", func() { themes.Run(ctx, o.Theme) }) })
 	if spectrum != nil {
 		wg.Go(func() { guard(o, "visualizer", func() { spectrum.Run(ctx) }) })
+	}
+	if o.Config.General.CheckForUpdates {
+		wg.Go(func() {
+			guard(o, "update-check", func() {
+				current := buildinfo.Get().Version
+				if current == "" || current == "dev" || current == "(devel)" {
+					return
+				}
+				latest := update.Check(ctx, update.Options{
+					Current:   current,
+					CachePath: filepath.Join(o.Paths.State, "update_check.json"),
+				})
+				if latest != "" {
+					prog.Send(ui.Toast{Severity: ui.SevInfo, Text: fmt.Sprintf("ytm-go %s is available (you have %s)", latest, current)})
+				}
+			})
+		})
 	}
 	stopSignals := reloadOnSignal(ctx, themes.Reload)
 	defer stopSignals()

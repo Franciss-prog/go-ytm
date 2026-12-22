@@ -1,0 +1,12 @@
+# rose-pine-dawn: palette from Textual 8.2.8 BUILTIN_THEMES (ytm-player's theme set).
+[colors]
+bg = "#faf4ed"
+fg = "#575279"
+surface = "#fffaf3"
+accent = "#ca7773"
+selected_bg = "#fffaf3"
+selected_fg = "#575279"
+error = "#b4637a"
+warn = "#c67e00"
+success = "#56949f"
+muted = "#8f8ba0"

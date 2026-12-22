@@ -1,0 +1,11 @@
+# tokyo-night: palette from Textual 8.2.8 BUILTIN_THEMES (ytm-player's theme set).
+[colors]
+bg = "#1A1B26"
+fg = "#a9b1d6"
+surface = "#24283B"
+accent = "#FF9E64"
+selected_bg = "#24283B"
+selected_fg = "#a9b1d6"
+error = "#F7768E"
+warn = "#E0AF68"
+success = "#9ECE6A"

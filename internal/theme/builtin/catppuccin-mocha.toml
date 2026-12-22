@@ -1,0 +1,11 @@
+# catppuccin-mocha: palette from Textual 8.2.8 BUILTIN_THEMES (ytm-player's theme set).
+[colors]
+bg = "#181825"
+fg = "#cdd6f4"
+surface = "#313244"
+accent = "#fab387"
+selected_bg = "#313244"
+selected_fg = "#cdd6f4"
+error = "#F28FAD"
+warn = "#FAE3B0"
+success = "#ABE9B3"

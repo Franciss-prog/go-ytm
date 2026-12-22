@@ -1,0 +1,12 @@
+# catppuccin-latte: palette from Textual 8.2.8 BUILTIN_THEMES (ytm-player's theme set).
+[colors]
+bg = "#EFF1F5"
+fg = "#4C4F69"
+surface = "#E6E9EF"
+accent = "#ee5c00"
+selected_bg = "#E6E9EF"
+selected_fg = "#4C4F69"
+error = "#D20F39"
+warn = "#c67a00"
+success = "#3e9e29"
+muted = "#888a9c"

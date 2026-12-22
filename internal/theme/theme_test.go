@@ -34,7 +34,13 @@ func TestBuiltinLookup(t *testing.T) {
 }
 
 func TestBuiltinsShipped(t *testing.T) {
-	want := []string{"gruvbox-dark", "nord", "ytm-dark", "ytm-light"}
+	want := []string{
+		"atom-one-dark", "atom-one-light", "catppuccin-frappe", "catppuccin-latte",
+		"catppuccin-macchiato", "catppuccin-mocha", "dracula", "flexoki",
+		"gruvbox-dark", "monokai", "nord", "rose-pine", "rose-pine-dawn",
+		"rose-pine-moon", "solarized-dark", "solarized-light", "textual-dark",
+		"textual-light", "tokyo-night", "ytm-dark", "ytm-light",
+	}
 	if got := BuiltinNames(); !reflect.DeepEqual(got, want) {
 		t.Errorf("BuiltinNames = %v, want %v", got, want)
 	}

@@ -1,0 +1,28 @@
+pkgname=ytm-go-git
+pkgver=r0.0.0
+pkgrel=1
+pkgdesc="YouTube Music terminal player (development build)"
+arch=('x86_64' 'aarch64')
+url="https://github.com/Franciss-Prog/go-ytm"
+license=('MIT')
+depends=('mpv' 'yt-dlp')
+makedepends=('go')
+provides=('ytm-go')
+conflicts=('ytm-go-bin')
+source=("git+${url}.git")
+sha256sums=('SKIP')
+
+pkgver() {
+  cd go-ytm
+  printf 'r%s.%s' "$(git rev-list --count HEAD)" "$(git rev-parse --short HEAD)"
+}
+
+build() {
+  cd go-ytm
+  export CGO_ENABLED=0
+  go build -trimpath -ldflags "-s -w -X github.com/Franciss-Prog/go-ytm/internal/buildinfo.Version=${pkgver}" -o ytm ./cmd/ytm
+}
+
+package() {
+  install -Dm755 ytm "${pkgdir}/usr/bin/ytm"
+}

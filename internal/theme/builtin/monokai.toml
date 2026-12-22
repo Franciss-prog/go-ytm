@@ -1,0 +1,11 @@
+# monokai: palette from Textual 8.2.8 BUILTIN_THEMES (ytm-player's theme set).
+[colors]
+bg = "#272822"
+fg = "#d6d6d6"
+surface = "#2e2e2e"
+accent = "#66D9EF"
+selected_bg = "#2e2e2e"
+selected_fg = "#d6d6d6"
+error = "#F92672"
+warn = "#FD971F"
+success = "#A6E22E"
