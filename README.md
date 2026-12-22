@@ -8,9 +8,8 @@ wallpaper (pywal / matugen). It ships as one binary: no Python, no venv.
 It is a Go rewrite of [ytm-player](https://github.com/peternaame-boop/ytm-player) (Python/Textual,
 MIT). The goal is the same features without the lag.
 
-**Status: early, but it plays music.** You can search, browse your library, build a queue and
-listen. There are no releases yet: build it from source. See [What works](#what-works) and
-[Not done yet](#not-done-yet).
+**Status: 0.1.0.** You can search, browse your library, build a queue and listen. See
+[What works](#what-works) and [Not done yet](#not-done-yet).
 
 ## Quick start
 
@@ -197,10 +196,8 @@ WezTerm: `window_background_opacity = 0.85`), then turn on `transparent = true` 
 
 ## Not done yet
 
-- Synced lyrics
-- Controlling a running player from the shell (`ytm play`, `ytm next`, ...)
-- MPRIS / media keys, notifications, Discord, Last.fm, Spotify import
-- Releases and packages (AUR, Homebrew, ...)
+- Homebrew tap and Scoop bucket packages
+- Windows SMTC metadata (media keys only)
 
 The plan, milestone by milestone, is in [docs/PROGRESS.md](docs/PROGRESS.md), and the design
 specs are in [docs/specs/](docs/specs/).

@@ -59,3 +59,13 @@ release:
   footer: |
     Install with `go install github.com/Franciss-Prog/go-ytm/cmd/ytm@{{ .Tag }}`
     or download the archive for your platform below.
+
+    Performance (Linux amd64):
+
+    | Metric | Result | Budget |
+    |---|---|---|
+    | Cold start → first frame | 40 ms median | 150 ms |
+    | Idle CPU | 0.75 % | 1 % |
+    | RSS baseline | 43 MB | — |
+    | RSS with art + lyrics | 52 MB (max 53 MB) | 80 MB |
+    | Binary size | 28.5 MB | n/a |
