@@ -223,8 +223,9 @@ Last updated: 2026-12-22
   `TestBuiltinsMeetContrast` with zero adjustments. `internal/update` tested against httptest
   release endpoint + fake clock (cache hit, 24 h expiry, non-newer, HTTP error, dev build).
   `ytm changelog` tested plain and styled. GoReleaser/release workflow and AUR PKGBUILDs were
-  not executed (no release tag; goreleaser not installed). Homebrew tap/Scoop repos not created;
-  RSS with art+lyrics not re-measured.
+  not executed (no release tag; goreleaser not installed). Homebrew tap/Scoop repos not created.
+  Perf re-measured locally (M12 table); RSS with art+lyrics open not re-measured (no signed-in
+  playback in the scratch config).
 
 ## Measurements (M0, local, Linux amd64, Go 1.27.4)
 
@@ -297,6 +298,16 @@ Last updated: 2026-12-22
 | Spectrum analysis frame (2048 FFT, 96 bands) | 37 µs/op, 0 allocs (~0.1 % core at 30 fps) | 2 % CPU |
 | pw-cat while on the track page (live) | 0.0 % CPU | — |
 | `BenchmarkScroll1000` after the row restyle | 0.12 ms/op | 16 ms |
+
+## Measurements (M12, local, Linux amd64)
+
+| What | Result | Budget |
+|---|---|---|
+| Cold start → first frame (`ytm` in a PTY, 140×40, scratch config, 10 runs) | 40 ms median (35–41 ms) | 150 ms |
+| Idle CPU (no playback, 20 s steady state) | 0.75 % (10 s sample: 0.9 %) | 1 % |
+| RSS baseline (TUI, no track; 10 runs) | 43 MB (max 45 MB) | — |
+| RSS with art + lyrics open | not measured (needs signed-in playback) | 80 MB |
+| Binary size (`-s -w`, trimpath, CGO off) | 28.5 MB | n/a |
 
 ## Approved by owner (2026-11-16)
 
