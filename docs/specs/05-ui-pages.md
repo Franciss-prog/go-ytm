@@ -145,7 +145,8 @@ Centered, max 60 × 20, border in `border` token, no fill unless `popup_fill` (0
 - Actions: Play, Play next, Add to queue, Add to playlist, Start radio, Go to album, Go to artist,
   Like/Unlike, Download for offline, Remove from playlist (when applicable), Copy link.
 - Playlist picker (+ create new, duplicate detection like original), Confirm, Input, Country picker
-  (68 regions + Global, fuzzy filter), Spotify import (M11).
+  (68 regions + Global, fuzzy filter), Spotify import (M11): Single (one URL) / Multi (name + 2+
+  URLs combined) modes, fetch → match progress → disambiguation picker → playlist name → create.
 - Settings (`,`) — see 08 §6. Command palette (`:`) — fuzzy list of all actions + "Theme: …",
   "Settings", "Reload theme".
 

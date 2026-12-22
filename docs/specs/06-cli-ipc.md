@@ -67,7 +67,7 @@ styled  := stdout is TTY && !NO_COLOR && !--no-color && TERM != "dumb" && CLICOL
 | `history search` | `-l` (50), `--json` | list | `[{"query","searched_at"}]` |
 | `cache status` | `--json` | card | `{"location","size_bytes","max_bytes","entries"}` |
 | `cache clear` | `--yes` | Huh confirm | — (refuses while TUI runs, exit 1) |
-| `import URL` | `--name`, `--multi`, `--yes`, `--json` | Bubble Tea progress + picker | report JSON |
+| `import URL` | `--name`, `--multi`, `--yes`, `--json` | Bubble Tea progress + picker | `{"urls","sources","playlist":{"id","name"},"tracks":[{"title","artist","match","score","video_id","yt_title","yt_artist"}],"matched","skipped","needs_input"}` |
 | `doctor` | `--json` | sectioned report; **exit 1 if any check fails** | `{"title","meta","sections":[{"name","status","items":[{"label","status","value","detail"}]}],"problems":N,"warnings":N}` (status ∈ ok/warn/fail/info) |
 | `config` | — | opens `$EDITOR` (fallbacks as original) | — |
 | `config check [file\|-]` | `--json` | diagnostics list; **exit 1 on errors** (warnings exit 0) | `[{"file","line","col","key","severity","message"}]` |

@@ -229,6 +229,7 @@ capture keys first; `escape` leaves them.
 | `column_left` / `column_right` | `h` `left` / `right` | Spec 09: Library Miller columns (page-scoped; `l` stays `like_toggle`). |
 | `play_all` | `P` | Spec 09: play the focused list from its first track. |
 | `retry` | `r` | M5: the "retry button `r`" of spec 05's API-error empty state, as a bindable action. `r` is unbound in the original (only `C-r`, `s r`, `g r`). |
+| `spotify_import` | `I` | M11: opens the Spotify import popup (spec 05). `I` is unbound in the original. |
 
 ## `theme.toml` (source = "file", and per-token overrides)
 

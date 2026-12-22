@@ -15,6 +15,7 @@ import (
 
 	"github.com/Franciss-Prog/go-ytm/internal/art"
 	"github.com/Franciss-Prog/go-ytm/internal/config"
+	"github.com/Franciss-Prog/go-ytm/internal/integrations/spotify"
 	"github.com/Franciss-Prog/go-ytm/internal/ipc"
 	"github.com/Franciss-Prog/go-ytm/internal/keys"
 	"github.com/Franciss-Prog/go-ytm/internal/player"
@@ -82,6 +83,8 @@ type Options struct {
 	Lyrics LyricsFinder
 	// Media publishes playback state to the OS (nil: none).
 	Media Media
+	// Spotify extracts playlists for the import popup (nil: unavailable).
+	Spotify spotify.Fetcher
 }
 
 // Local is the on-disk history (*store.DB). Its methods block: the model
@@ -284,7 +287,7 @@ func (m *Model) ctx() *Context {
 	return &Context{
 		Keymap: m.o.Keymap, KeymapPath: m.o.KeymapPath, Height: m.layout().mainH,
 		API: m.o.API, SignedIn: m.o.SignedIn, Root: m.o.Context, Columns: columns(m.o.Config), Styles: m.st, Log: m.log,
-		Local: m.o.Local, ShuffleLocks: m.o.ShuffleLocks,
+		Local: m.o.Local, ShuffleLocks: m.o.ShuffleLocks, Spotify: m.o.Spotify,
 	}
 }
 
@@ -552,6 +555,8 @@ func (m *Model) global(a keys.Action) tea.Cmd {
 		return m.toggleTransparency()
 	case "settings":
 		m.openSettings()
+	case "spotify_import":
+		return m.openSpotifyImport()
 	case "discovery_mix":
 		return m.startDiscovery()
 	case "next_track", "previous_track", "play_random", "cycle_repeat", "toggle_shuffle":
