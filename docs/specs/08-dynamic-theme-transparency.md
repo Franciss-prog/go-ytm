@@ -46,10 +46,12 @@ Derivation for missing tokens (any source): `surface = mix(bg, fg, 6 %)`, `surfa
 
 ### `static`
 Built-ins embedded as TOML (`internal/theme/builtin/*.toml`, same schema as `theme.toml`).
-M4b ships 4: `ytm-dark` (original's #0f0f0f / #ff4e45 look), `ytm-light`, `nord`, `gruvbox-dark`.
-M12 goal: 18+ (original's Textual set: textual-dark/light, nord, gruvbox, catppuccin-mocha/latte,
-dracula, tokyo-night, monokai, flexoki, solarized-light, rose-pine(+moon/dawn), atom-one-dark/light,
-ytm-dark…) — palettes taken from each theme's own published spec, not from memory.
+M4b shipped 4: `ytm-dark` (original's #0f0f0f / #ff4e45 look), `ytm-light`, `nord`, `gruvbox-dark`.
+M12 ships 21: those four plus the original's Textual set (`textual-dark/light`,
+`catppuccin-mocha/latte/frappe/macchiato`, `dracula`, `tokyo-night`, `monokai`, `flexoki`,
+`solarized-dark/light`, `rose-pine(+moon/dawn)`, `atom-one-dark/light`) — palettes taken from
+Textual 8.2.8's published `BUILTIN_THEMES` (the same set ytm-player uses), with tokens adjusted
+where needed so `EnforceContrast` leaves every built-in untouched.
 
 ### `pywal`
 Reads `pywal_path` or `~/.cache/wal/colors.json`. Fields: `wallpaper`, `alpha`,

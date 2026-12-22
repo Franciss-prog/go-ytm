@@ -1,0 +1,11 @@
+# textual-light: palette from Textual 8.2.8 BUILTIN_THEMES (ytm-player's theme set).
+[colors]
+bg = "#E0E0E0"
+fg = "#1e1e1e"
+surface = "#D8D8D8"
+accent = "#b57000"
+selected_bg = "#D8D8D8"
+selected_fg = "#1e1e1e"
+error = "#ba3c5b"
+warn = "#b57000"
+success = "#119348"

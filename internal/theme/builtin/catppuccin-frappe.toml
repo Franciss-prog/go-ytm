@@ -1,0 +1,11 @@
+# catppuccin-frappe: palette from Textual 8.2.8 BUILTIN_THEMES (ytm-player's theme set).
+[colors]
+bg = "#303446"
+fg = "#C6D0F5"
+surface = "#414559"
+accent = "#F4B8E4"
+selected_bg = "#414559"
+selected_fg = "#C6D0F5"
+error = "#E78284"
+warn = "#E5C890"
+success = "#A6D189"

@@ -1,0 +1,11 @@
+# dracula: palette from Textual 8.2.8 BUILTIN_THEMES (ytm-player's theme set).
+[colors]
+bg = "#282A36"
+fg = "#F8F8F2"
+surface = "#2B2E3B"
+accent = "#FF79C6"
+selected_bg = "#2B2E3B"
+selected_fg = "#F8F8F2"
+error = "#FF5555"
+warn = "#FFB86C"
+success = "#50FA7B"

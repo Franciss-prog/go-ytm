@@ -1,0 +1,12 @@
+# atom-one-dark: palette from Textual 8.2.8 BUILTIN_THEMES (ytm-player's theme set).
+[colors]
+bg = "#282C34"
+fg = "#ABB2BF"
+surface = "#3B414D"
+accent = "#A378C2"
+selected_bg = "#3B414D"
+selected_fg = "#ABB2BF"
+error = "#F06262"
+warn = "#DEB25B"
+success = "#62F062"
+muted = "#6e7580"

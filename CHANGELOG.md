@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to ytm-go are documented here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions use
+[Semantic Versioning](https://semver.org/).
+
+## [Unreleased]
+
+## [0.1.0] - TBD
+
+### Added
+
+- Player core: mpv over JSON IPC, queue, gapless prefetch, repeat/shuffle,
+  autoplay/radio, discovery mix, session resume, offline downloads and LRU
+  audio cache.
+- YouTube Music: InnerTube client, cookie auth (`ytm setup`), search with
+  suggestions, library, browse/charts/home, liked songs, recently played.
+- TUI: library, search, browse, context, queue, liked, recent, help, track
+  page, lyrics pane (synced, transliteration, BiDi), playlist sidebar,
+  popups, mouse support, command palette, theme picker, settings.
+- Theming: static themes, pywal, matugen, ANSI and file sources, contrast
+  guard, transparent mode, live reload.
+- Integrations: MPRIS (Linux), macOS Now Playing/media keys, Windows media
+  keys, desktop notifications, Last.fm scrobbling, Spotify import.
+- CLI/IPC: control a running player (`play`, `pause`, `next`, `prev`, `seek`,
+  `like`, `now`, `status`, `queue`, `theme reload`), `history`, `stats`,
+  `cache`, `import`, `doctor`, `config`, `changelog`.

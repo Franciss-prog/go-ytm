@@ -1,0 +1,11 @@
+# flexoki: palette from Textual 8.2.8 BUILTIN_THEMES (ytm-player's theme set).
+[colors]
+bg = "#100F0F"
+fg = "#FFFCF0"
+surface = "#1C1B1A"
+accent = "#9B76C8"
+selected_bg = "#1C1B1A"
+selected_fg = "#FFFCF0"
+error = "#af3129"
+warn = "#AD8301"
+success = "#66800B"

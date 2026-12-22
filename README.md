@@ -74,8 +74,10 @@ Playback:
 Looks:
 
 - Cover art as real images (kitty graphics protocol) or half blocks, `Ctrl+A` to toggle.
-- Themes from pywal, matugen, your terminal's own 16 colors, built-ins (`ytm-dark`,
-  `ytm-light`, `nord`, `gruvbox-dark`) or your own `theme.toml`.
+- Themes from pywal, matugen, your terminal's own 16 colors, 21 built-ins (`ytm-dark`,
+  `ytm-light`, `nord`, `gruvbox-dark`, `textual-dark`, `textual-light`, `catppuccin-*`, `dracula`,
+  `tokyo-night`, `monokai`, `flexoki`, `solarized-*`, `rose-pine*`, `atom-one-*`) or your own
+  `theme.toml`.
 - Live reload: change your wallpaper and the player recolors itself, without stopping playback.
 - Transparent mode (`Ctrl+T`): the player paints no backgrounds, so your terminal's opacity and
   blur show through.
@@ -123,6 +125,8 @@ ytm theme show               # print the active theme and any contrast fixes
 ytm config check             # validate config.toml
 ytm config path              # where the config lives
 ytm config defaults          # print every setting with its default
+ytm changelog                # show the changelog (Glamour on a terminal)
+ytm import URL               # import a Spotify playlist or album
 ```
 
 Output is styled on a terminal and plain when piped. `--json` and `NO_COLOR` are respected.

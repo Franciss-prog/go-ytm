@@ -1,0 +1,11 @@
+# atom-one-light: palette from Textual 8.2.8 BUILTIN_THEMES (ytm-player's theme set).
+[colors]
+bg = "#FAFAFA"
+fg = "#383A42"
+surface = "#E0E0E0"
+accent = "#b78a28"
+selected_bg = "#E0E0E0"
+selected_fg = "#383A42"
+error = "#F23F3F"
+warn = "#969600"
+success = "#39a700"

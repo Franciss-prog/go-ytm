@@ -1,0 +1,18 @@
+pkgname=ytm-go-bin
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="YouTube Music terminal player (prebuilt binary)"
+arch=('x86_64' 'aarch64')
+url="https://github.com/Franciss-Prog/go-ytm"
+license=('MIT')
+depends=('mpv' 'yt-dlp')
+provides=('ytm-go')
+conflicts=('ytm-go-git')
+source_x86_64=("${pkgname}-${pkgver}-x86_64.tar.gz::${url}/releases/download/v${pkgver}/ytm_${pkgver}_linux_amd64.tar.gz")
+source_aarch64=("${pkgname}-${pkgver}-aarch64.tar.gz::${url}/releases/download/v${pkgver}/ytm_${pkgver}_linux_arm64.tar.gz")
+sha256sums_x86_64=('SKIP')
+sha256sums_aarch64=('SKIP')
+
+package() {
+  install -Dm755 ytm "${pkgdir}/usr/bin/ytm"
+}

@@ -1,0 +1,12 @@
+# solarized-light: palette from Textual 8.2.8 BUILTIN_THEMES (ytm-player's theme set).
+[colors]
+bg = "#fdf6e3"
+fg = "#586e75"
+surface = "#eee8d5"
+accent = "#6c71c4"
+selected_bg = "#eee8d5"
+selected_fg = "#586e75"
+error = "#dc322f"
+warn = "#cb4b16"
+success = "#859800"
+muted = "#88918e"
