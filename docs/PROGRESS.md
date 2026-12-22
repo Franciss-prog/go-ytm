@@ -20,7 +20,7 @@ Last updated: 2026-12-21
 | M8 | lyrics | **built**, PR open | branch `feat/lyrics` | YouTube timed/plain lyrics (Android client), LRCLIB fallback, LRC parse, lyrics pane (sync, 5 s pause, click-to-seek), transliteration (`T`, anyascii), BiDi |
 | M9 | cli-ipc | **merged** 2026-12-21 | [#13](https://github.com/Franciss-prog/go-ytm/pull/13) (stacked under M10) | `internal/ipc` (protocol, whitelist, server, client, stale-socket and single-instance bind), `ytm history` / `history search`, `cache status` / `cache clear`, `stats`, TUI IPC server + handler, `play pause toggle next prev seek play-index like dislike unlike now status queue [add|clear] theme reload` |
 | M10 | mpris-media-keys | **merged** 2026-12-21 | [#13](https://github.com/Franciss-prog/go-ytm/pull/13) | Linux MPRIS2 done: `internal/integrations/mpris` (export, Properties, Methods, `Publish`, `Seeked`), `internal/app/media.go` bridge (latest-wins snapshot, pump goroutine, Handler → `ui.MediaCommandMsg`), `ui/media.go` snapshot + commands, `doctor` Integrations → MPRIS. Desktop notifications done: `internal/integrations/notify` (Linux `org.freedesktop.Notifications`, macOS `osascript`, Windows PowerShell toast, no-op elsewhere), `internal/app/notify.go` bridge (track change → queue → pump, `[notifications]` format/timeout), `app.newMedia` composite. macOS Now Playing + media keys: `internal/integrations/macos` (MediaPlayer via purego/objc: `setNowPlayingInfo`, playback state, remote commands) + `app/media_darwin.go`. Windows media keys: `internal/integrations/windows` (`RegisterHotKey` on a locked thread + message loop) + `app/media_windows.go`; no SMTC metadata. Verified live on Linux (see facts); macOS/Windows paths cross-compile and `go vet` only |
-| M11 | integrations | not started | | |
+| M11 | integrations | **built**, PR open | branch `feat/integrations` | Last.fm scrobbling: `internal/integrations/lastfm` (signed REST client, `auth.getMobileSession`, `track.updateNowPlaying`, `track.scrobble`, `APIError`), `internal/app/lastfm.go` bridge (now playing on track start, scrobble at `min(0.5*duration, 240s)` with start timestamp, enabled by `[lastfm] enabled`). Spotify import: `internal/integrations/spotify` (`ParseURL`, Web API with `spotify.json` creds + embed `__NEXT_DATA__` scraper fallback, 60/40 fuzzy scoring, 85% auto-accept, `MatchAll` 5 workers, batched private playlist create), CLI `ytm import URL...` (`--name`, `--multi`, `--yes`, `--json`, Bubble Tea progress + picker), TUI `spotify_import` popup (`I`) with Single/Multi modes |
 | M11a | discord-rpc | **dropped → folded into M10** (2026-12-20, verified live) | | No own Discord client. Owner runs `music-discord-rpc` 0.8.0 (`music-discord-rpc.service`), reads MPRIS (incl. `mpris:artUrl` https thumbnail; `--disable-mpris-art-url` opts out) and posts Rich Presence. Service lists the player as `ytm-go` (Identity); allowlist via `-a ytm-go`. Live 2026-12-20: activity set for a track started in `ytm` |
 | M12 | polish-release | not started | | |
 
@@ -110,6 +110,9 @@ Last updated: 2026-12-21
 | 2026-12-21 | `[mpris] enabled` is the OS media-integration switch on every platform (Linux MPRIS, macOS Now Playing/media keys, Windows media keys); no new config key. `app.platformMedia` is build-tagged per OS; the snapshot pump is shared (`snapshotPump`) | 00, 04 |
 | 2026-12-21 | macOS Now Playing uses purego/objc (MediaPlayer framework, no cgo): literal Now Playing dictionary keys (`title`, `artist`, `albumTitle`, `playbackDuration`, `elapsedPlaybackTime`, `playbackRate`), manual alloc/init + release + autorelease pool, remote commands as objc blocks; artwork not published | 01, 00 |
 | 2026-12-21 | Windows media keys = `RegisterHotKey` (MOD_NOREPEAT, VK_MEDIA_*) on a `LockOSThread` goroutine with a `GetMessageW` loop, woken with `PostThreadMessageW(WM_QUIT)` via `context.AfterFunc`; SMTC metadata not implemented | 00 |
+| 2026-12-21 | Last.fm signature = md5 of sorted `name+value` pairs (`api_key`/`method` included) + secret, excluding `format`/`callback`/`api_sig`; auth uses `session_key` else `auth.getMobileSession` with `authToken = md5(username+password_hash)`; scrobble timestamp = track start | 00, 04 |
+| 2026-12-21 | Spotify import tries Web API only when `spotify.json` (`client_id`/`client_secret`) exists in the config dir, falls back to the embed `__NEXT_DATA__` scraper on any error; matching = title 60% + artist 40% difflib-style ratio, auto-accept ≥ 85, `Search` filter songs limit 5; created playlist is private with description `Imported from Spotify: <source>` | 00, 04 |
+| 2026-12-21 | TUI Spotify import action `spotify_import` default `I` (unbound in original) | 04, 05 |
 
 ## Verified facts (with how)
 
@@ -204,6 +207,13 @@ Last updated: 2026-12-21
 - M10 cross-builds (2026-12-21): `GOOS=darwin` (amd64/arm64) and `GOOS=windows` (amd64/arm64)
   build and `go vet` clean with the purego MediaPlayer and RegisterHotKey code; `GOOS=freebsd`
   builds (no-op media); `go test -race ./...` green on Linux.
+- Spotify embed probe (live, 2026-12-21, saved `/tmp/opencode/sp.html`, `spalbum.html`): playlist
+  and album embed pages carry `__NEXT_DATA__` → `props.pageProps.state.data.entity`
+  (`name`/`title`, `trackList` with `title`, `subtitle` artists separated by `,\u00a0`,
+  `duration` ms, `uri`); scraper fixture mirrors that shape. Spotify Web API path tested only
+  against an `httptest` server (no owner credentials); Last.fm client tested against a fake signed
+  endpoint only (no live Last.fm credentials). `go test -race ./...` green; cross-builds
+  windows/darwin OK.
 
 ## Measurements (M0, local, Linux amd64, Go 1.27.4)
 

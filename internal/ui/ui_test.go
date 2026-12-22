@@ -154,6 +154,10 @@ var scenarios = func() []scenario {
 			drain(m, press(m, ch('c')))
 			press(m, ch('u'), ch('n'))
 		}},
+		scenario{"popup-spotify-import", func(m *Model) {
+			press(m, ch('I'))
+			press(m, ch('h'), ch('t'), ch('t'), ch('p'), ch('s'))
+		}},
 		scenario{"recent-local", func(m *Model) {
 			ts := scenarioTracks()
 			m.plays.add(ts[3])

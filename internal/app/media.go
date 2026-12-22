@@ -72,6 +72,9 @@ func newMedia(cfg config.Config, log *slog.Logger) Media {
 			parts = append(parts, newNotifyBridge(cfg.Notifications, backend, log))
 		}
 	}
+	if cfg.LastFM.Enabled {
+		parts = append(parts, newLastFMBridge(cfg.LastFM, log))
+	}
 	if len(parts) == 0 {
 		return noopMedia{}
 	}

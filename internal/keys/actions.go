@@ -99,6 +99,7 @@ var Actions = []ActionInfo{
 	{Name: "toggle_album_art", Category: CatApp, Help: "Toggle album art", Defaults: []string{"C-a"}},
 	{Name: "toggle_transliteration", Category: CatApp, Help: "Toggle lyrics transliteration", Defaults: []string{"T"}},
 	{Name: "settings", Category: CatApp, Help: "Settings", Defaults: []string{","}},
+	{Name: "spotify_import", Category: CatApp, Help: "Import a Spotify playlist", Defaults: []string{"I"}},
 	{Name: "toggle_transparency", Category: CatApp, Help: "Toggle transparent background", Defaults: []string{"C-t"}},
 	{Name: "command_palette", Category: CatApp, Help: "Command palette", Defaults: []string{":"}},
 	{Name: "theme_picker", Category: CatApp, Help: "Pick a theme", Defaults: []string{"g t"}},

@@ -12,6 +12,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/Franciss-Prog/go-ytm/internal/integrations/spotify"
 	"github.com/Franciss-Prog/go-ytm/internal/keys"
 	"github.com/Franciss-Prog/go-ytm/internal/style"
 	"github.com/Franciss-Prog/go-ytm/internal/ui/components"
@@ -108,6 +109,8 @@ type Context struct {
 	Local Local
 	// ShuffleLocks are the per-playlist shuffle locks (nil: none).
 	ShuffleLocks ShuffleLocks
+	// Spotify extracts Spotify playlists for the import popup (nil: none).
+	Spotify spotify.Fetcher
 }
 
 // Load runs f in a command and delivers its result to page p as a

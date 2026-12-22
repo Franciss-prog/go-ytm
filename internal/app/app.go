@@ -27,6 +27,7 @@ import (
 	"github.com/Franciss-Prog/go-ytm/internal/cache"
 	"github.com/Franciss-Prog/go-ytm/internal/clock"
 	"github.com/Franciss-Prog/go-ytm/internal/config"
+	"github.com/Franciss-Prog/go-ytm/internal/integrations/spotify"
 	"github.com/Franciss-Prog/go-ytm/internal/ipc"
 	"github.com/Franciss-Prog/go-ytm/internal/keys"
 	"github.com/Franciss-Prog/go-ytm/internal/lyrics"
@@ -193,7 +194,7 @@ func Run(ctx context.Context, o Options) error {
 		Streams: uiStreams(streams, loc.cache), Prefetch: prefetch, API: o.API, SignedIn: o.SignedIn,
 		Art: artFetcher(o.Art), Spectrum: uiSpectrum(spectrum), Lyrics: lyricsFinder(o.Lyrics, o.API),
 		Local: loc.local(), Downloads: loc.downloads(), Session: loc.session, ShuffleLocks: loc.locks(),
-		Media: media,
+		Media: media, Spotify: spotify.NewExtractor(spotify.Options{ConfigDir: o.Paths.Config, Log: o.Log}),
 	})
 	var model tea.Model = um
 	if o.TraceFrames {
