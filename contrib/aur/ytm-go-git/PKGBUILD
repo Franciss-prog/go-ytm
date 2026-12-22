@@ -24,5 +24,6 @@ build() {
 }
 
 package() {
+  cd go-ytm
   install -Dm755 ytm "${pkgdir}/usr/bin/ytm"
 }

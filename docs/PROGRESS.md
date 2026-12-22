@@ -22,7 +22,7 @@ Last updated: 2026-12-22
 | M10 | mpris-media-keys | **merged** 2026-12-21 | [#13](https://github.com/Franciss-prog/go-ytm/pull/13) | Linux MPRIS2 done: `internal/integrations/mpris` (export, Properties, Methods, `Publish`, `Seeked`), `internal/app/media.go` bridge (latest-wins snapshot, pump goroutine, Handler → `ui.MediaCommandMsg`), `ui/media.go` snapshot + commands, `doctor` Integrations → MPRIS. Desktop notifications done: `internal/integrations/notify` (Linux `org.freedesktop.Notifications`, macOS `osascript`, Windows PowerShell toast, no-op elsewhere), `internal/app/notify.go` bridge (track change → queue → pump, `[notifications]` format/timeout), `app.newMedia` composite. macOS Now Playing + media keys: `internal/integrations/macos` (MediaPlayer via purego/objc: `setNowPlayingInfo`, playback state, remote commands) + `app/media_darwin.go`. Windows media keys: `internal/integrations/windows` (`RegisterHotKey` on a locked thread + message loop) + `app/media_windows.go`; no SMTC metadata. Verified live on Linux (see facts); macOS/Windows paths cross-compile and `go vet` only |
 | M11 | integrations | **merged** 2026-12-22 | [#14](https://github.com/Franciss-prog/go-ytm/pull/14) | Last.fm scrobbling: `internal/integrations/lastfm` (signed REST client, `auth.getMobileSession`, `track.updateNowPlaying`, `track.scrobble`, `APIError`), `internal/app/lastfm.go` bridge (now playing on track start, scrobble at `min(0.5*duration, 240s)` with start timestamp, enabled by `[lastfm] enabled`). Spotify import: `internal/integrations/spotify` (`ParseURL`, Web API with `spotify.json` creds + embed `__NEXT_DATA__` scraper fallback, 60/40 fuzzy scoring, 85% auto-accept, `MatchAll` 5 workers, batched private playlist create), CLI `ytm import URL...` (`--name`, `--multi`, `--yes`, `--json`, Bubble Tea progress + picker), TUI `spotify_import` popup (`I`) with Single/Multi modes |
 | M11a | discord-rpc | **dropped → folded into M10** (2026-12-20, verified live) | | No own Discord client. Owner runs `music-discord-rpc` 0.8.0 (`music-discord-rpc.service`), reads MPRIS (incl. `mpris:artUrl` https thumbnail; `--disable-mpris-art-url` opts out) and posts Rich Presence. Service lists the player as `ytm-go` (Identity); allowlist via `-a ytm-go`. Live 2026-12-20: activity set for a track started in `ytm` |
-| M12 | polish-release | **merged** 2026-12-22 | [#15](https://github.com/Franciss-prog/go-ytm/pull/15) | 21 static themes (original Textual set from Textual 8.2.8 palettes, contrast-clean), GitHub-releases update check (`internal/update`, 24 h cache in state dir, TUI toast when newer; release builds only), `ytm changelog` (embedded `CHANGELOG.md` via root package, Glamour on TTY, plain when piped), `.goreleaser.yaml` + release workflow, AUR PKGBUILDs (`ytm-go-bin`, `ytm-go-git`); Homebrew tap/Scoop bucket still open |
+| M12 | polish-release | **merged** 2026-12-22 | [#15](https://github.com/Franciss-prog/go-ytm/pull/15) | 21 static themes (original Textual set from Textual 8.2.8 palettes, contrast-clean), GitHub-releases update check (`internal/update`, 24 h cache in state dir, TUI toast when newer; release builds only), `ytm changelog` (embedded `CHANGELOG.md` via root package, Glamour on TTY, plain when piped), `.goreleaser.yaml` + release workflow, AUR PKGBUILDs (`ytm-go-bin`, `ytm-go-git`); v0.1.0 released (archives, checksums, SBOMs, perf table in notes), Homebrew tap (`Franciss-Prog/homebrew-tap`), Scoop bucket (`Franciss-Prog/scoop-bucket`) |
 
 ## Decisions
 
@@ -222,10 +222,14 @@ Last updated: 2026-12-22
   gofumpt clean; cross-builds darwin/arm64 and windows/amd64 OK. 21 built-in themes pass
   `TestBuiltinsMeetContrast` with zero adjustments. `internal/update` tested against httptest
   release endpoint + fake clock (cache hit, 24 h expiry, non-newer, HTTP error, dev build).
-  `ytm changelog` tested plain and styled. GoReleaser/release workflow and AUR PKGBUILDs were
-  not executed (no release tag; goreleaser not installed). Homebrew tap/Scoop repos not created.
-  Perf re-measured locally (M12 table). RSS with art+lyrics open measured live in a 140×40 tmux
-  with a scratch config (owner auth copied, audio `--ao=null`): 52 MB (max 53 MB, 10 samples).
+  `ytm changelog` tested plain and styled. Perf re-measured locally (M12 table). RSS with art+lyrics
+  open measured live in a 140×40 tmux with a scratch config (owner auth copied, audio `--ao=null`):
+  52 MB (max 53 MB, 10 samples). Release v0.1.0: GitHub release workflow green (GoReleaser 2 +
+  syft), draft published with tar.gz/zip archives, checksums, SBOMs and perf table in notes.
+  `ytm-go-bin` (0.1.0, sha256 checked) and `ytm-go-git` (`r122.c9f3cef`) built with `makepkg`;
+  packaged binary reports `ytm 0.1.0`. Homebrew tap and Scoop bucket repos created with formula
+  and manifest; not run through `brew`/`scoop` (neither installed locally). AUR not uploaded (no
+  AUR account); Nix flake not done.
 
 ## Measurements (M0, local, Linux amd64, Go 1.27.4)
 
@@ -418,3 +422,7 @@ Last updated: 2026-12-22
   whenever a track is loaded; `mpris:artUrl` is a remote thumbnail URL, not `file://`.
 - M10: `TestRunQuitsAndShutsDown` etc. inject `noopMedia`; the real bridge runs only in manual
   runs (no app-level D-Bus test on CI).
+- M12: Homebrew formula (`Franciss-Prog/homebrew-tap`) and Scoop manifest
+  (`Franciss-Prog/scoop-bucket`) are not executed with `brew`/`scoop` (tools absent locally).
+- M12: AUR PKGBUILDs built locally with `makepkg --nodeps`, not uploaded to AUR.
+- M12: Nix flake (stretch) not done.
