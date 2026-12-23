@@ -132,7 +132,7 @@ enabled = true
 
 [discord]
 enabled = false
-client_id = ""
+client_id = ""                  # blank = bundled YouTube Music RPC app id
 
 [lyrics]
 transliteration = false

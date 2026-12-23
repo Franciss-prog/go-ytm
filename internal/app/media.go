@@ -75,6 +75,9 @@ func newMedia(cfg config.Config, log *slog.Logger) Media {
 	if cfg.LastFM.Enabled {
 		parts = append(parts, newLastFMBridge(cfg.LastFM, log))
 	}
+	if cfg.Discord.Enabled {
+		parts = append(parts, newDiscordBridge(cfg.Discord, log))
+	}
 	if len(parts) == 0 {
 		return noopMedia{}
 	}
