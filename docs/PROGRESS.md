@@ -214,7 +214,8 @@ Last updated: 2026-12-22
   `timestamps`/`assets`) and `Clear` (`activity: null`); `internal/app` bridge tests cover pinned
   start timestamps, no resend on position ticks, clear on pause/stop, and the 15 s retry window.
   `make test` (`-race`) green, `make lint` clean, `GOOS=windows`/`GOOS=darwin` build.
-  **Not tested against a real Discord client** (no Discord on this machine).
+  Owner verified live (2026-12-23, Linux, real Discord client): presence shows while `ytm` plays.
+  Windows named-pipe path is cross-built only (never run against a real Discord).
 - M10 cross-builds (2026-12-21): `GOOS=darwin` (amd64/arm64) and `GOOS=windows` (amd64/arm64)
   build and `go vet` clean with the purego MediaPlayer and RegisterHotKey code; `GOOS=freebsd`
   builds (no-op media); `go test -race ./...` green on Linux.
