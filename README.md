@@ -2,13 +2,14 @@
 
 A YouTube Music player for the terminal, written in Go.
 
-Vim keys, mouse support, cover art, a spectrum visualizer, and colors that follow your
-wallpaper (pywal / matugen). It ships as one binary: no Python, no venv.
+Vim keys, mouse support, cover art, a spectrum visualizer, colors that follow your
+wallpaper (pywal / matugen), and your current track in your Discord status. It ships as one
+binary: no Python, no venv.
 
 It is a Go rewrite of [ytm-player](https://github.com/peternaame-boop/ytm-player) (Python/Textual,
 MIT). The goal is the same features without the lag.
 
-**Status: 0.1.0.** You can search, browse your library, build a queue and listen. See
+**Status: 0.2.0.** You can search, browse your library, build a queue and listen. See
 [What works](#what-works) and [Not done yet](#not-done-yet).
 
 ## Install
@@ -96,6 +97,18 @@ Looks:
 - Contrast guard: colors that would be hard to read are adjusted automatically.
 - Settings popup (`,`) to change theme, transparency and more while it runs.
 
+Integrations:
+
+- **Discord Rich Presence.** Set `[discord] enabled = true` and your Discord status shows the
+  song, the artists, the album art and a progress bar that counts down. No extra service or
+  Python package: ytm talks to the Discord desktop app itself (Unix socket on Linux, named pipe
+  on Windows). Start Discord later and it connects when it appears. Bring your own Rich
+  Presence app with `client_id`, or leave it blank for the bundled one.
+- **MPRIS** on Linux, so media keys, `playerctl`, Waybar and desktop panels control ytm.
+  macOS Now Playing and media keys, Windows media keys.
+- **Desktop notifications** on track change, with a `{title} — {artist}` format you can edit.
+- **Last.fm scrobbling** (`[lastfm] enabled = true`).
+
 ## Keys
 
 Vim-style, with counts (`5j`) and chords (`g s`). Press `?` in the player for the full list.
@@ -172,6 +185,10 @@ transparent = true
 watch = true               # recolor live when the palette file changes
 enforce_contrast = true
 fallback = "ytm-dark"      # used when the palette file is missing or broken
+
+[discord]
+enabled = true             # show the playing track in your Discord status
+client_id = ""             # blank = the bundled YouTube Music Rich Presence app
 ```
 
 ### pywal
@@ -210,6 +227,7 @@ WezTerm: `window_background_opacity = 0.85`), then turn on `transparent = true` 
 ## Not done yet
 
 - Nix flake
+- Windows Discord Rich Presence and media keys are built but untested on real Windows
 - Windows SMTC metadata (media keys only)
 
 The plan, milestone by milestone, is in [docs/PROGRESS.md](docs/PROGRESS.md), and the design
