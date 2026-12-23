@@ -30,6 +30,18 @@ func newFakeIPC(t *testing.T) *fakeIPC {
 	return f
 }
 
+// opts points the client at the fake socket on every platform: the default
+// transport is a Windows named pipe, which no test can create.
+func (f *fakeIPC) opts() Options {
+	return Options{
+		Paths: []string{f.path},
+		Dial: func(ctx context.Context, _ string) (net.Conn, error) {
+			var d net.Dialer
+			return d.DialContext(ctx, "unix", f.path)
+		},
+	}
+}
+
 func (f *fakeIPC) serve() {
 	for {
 		c, err := f.ln.Accept()
@@ -84,7 +96,7 @@ func TestOpenUnavailable(t *testing.T) {
 
 func TestUpdateAndClear(t *testing.T) {
 	f := newFakeIPC(t)
-	c, err := Open(context.Background(), Options{Paths: []string{f.path}})
+	c, err := Open(context.Background(), f.opts())
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
@@ -128,7 +140,7 @@ func TestUpdateAndClear(t *testing.T) {
 
 func TestDefaultClientID(t *testing.T) {
 	f := newFakeIPC(t)
-	c, err := Open(context.Background(), Options{Paths: []string{f.path}})
+	c, err := Open(context.Background(), f.opts())
 	if err != nil {
 		t.Fatalf("open: %v", err)
 	}
