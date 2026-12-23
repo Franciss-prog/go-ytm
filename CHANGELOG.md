@@ -6,6 +6,12 @@ All notable changes to ytm-go are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Built-in Discord Rich Presence: `[discord] enabled = true` posts the playing
+  track (title, artists, album, art, elapsed/remaining) over Discord's local
+  IPC socket; blank `client_id` uses the bundled YouTube Music RPC app.
+
 ## [0.1.0] - 2026-12-22
 
 ### Added

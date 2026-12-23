@@ -109,7 +109,7 @@ Legend: **M#** = milestone that delivers it. "≈" = delivered with an intention
 | macOS Now Playing + media keys | M10 | **risk**: no-cgo path (see 01 risks) |
 | Windows media keys / SMTC | M10 | **risk**: no-cgo path |
 | Desktop notifications | M10 | D-Bus on Linux; `osascript`/toast on others |
-| Discord Rich Presence | M11 | own small IPC client (pipe/socket) |
+| Discord Rich Presence | M11a | own small IPC client (Unix socket / Windows named pipe via `go-winio`), `[discord] enabled` + `client_id` |
 | Last.fm scrobbling | M11 | own small client (signed REST) |
 | Spotify import (API + scraper fallback, 85 % auto-accept) | M11 | |
 | Theming: 18+ static themes | M4 (4) → M12 (18) | |
