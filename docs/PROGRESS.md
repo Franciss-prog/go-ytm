@@ -240,6 +240,16 @@ Last updated: 2026-12-22
   and manifest; not run through `brew`/`scoop` (neither installed locally). AUR not uploaded (no
   AUR account); Nix flake not done.
 
+- Release v0.2.0 (2026-12-23): tag pushed from `e0d80af`; release workflow green (GoReleaser 2 +
+  syft); draft published with the Discord Rich Presence highlight and perf table; checksums
+  verified against `checksums.txt`. `ytm-go-bin` PKGBUILD bumped to 0.2.0, built with
+  `makepkg --nodeps`, packaged binary reports `ytm 0.2.0 · go1.27.5 · linux/amd64 (e0d80af)`;
+  Homebrew formula and Scoop manifest updated to 0.2.0 hashes and pushed. CI on the new
+  `discord` unit tests failed on Windows (the fake server made a Unix socket, the client dials a
+  named pipe there) — fixed by passing `Options.Dial` in tests. Two pre-existing flakes were
+  seen on CI while shipping: `internal/player` `TestRestartBackoffAndGiveUp` on
+  macos-latest/oldstable and an `internal/ipc` test-cleanup race on windows-latest.
+
 ## Measurements (M0, local, Linux amd64, Go 1.27.4)
 
 | What | Result | Budget |
