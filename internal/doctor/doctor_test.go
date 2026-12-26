@@ -103,6 +103,35 @@ func TestMissingBinaries(t *testing.T) {
 	}
 }
 
+func TestMissingBinaryHints(t *testing.T) {
+	tests := []struct {
+		goos      string
+		wantMpv   string
+		wantYtDlp string
+	}{
+		{"linux", "https://mpv.io", "install yt-dlp —"},
+		{"freebsd", "https://mpv.io", "install yt-dlp —"},
+		{"darwin", "brew install mpv", "brew install yt-dlp"},
+		{"windows", "scoop install mpv", "scoop install yt-dlp"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.goos, func(t *testing.T) {
+			d := baseDeps(t)
+			d.Env.GOOS = tt.goos
+			d.LookPath = func(string) (string, error) { return "", errors.New("nope") }
+			r := Run(context.Background(), d)
+			mpv := find(t, r, "Environment", "mpv")
+			if mpv.Status != style.StatusFail || !strings.Contains(mpv.Detail, tt.wantMpv) {
+				t.Errorf("mpv: %+v", mpv)
+			}
+			ytdlp := find(t, r, "Environment", "yt-dlp")
+			if ytdlp.Status != style.StatusFail || !strings.Contains(ytdlp.Detail, tt.wantYtDlp) {
+				t.Errorf("yt-dlp: %+v", ytdlp)
+			}
+		})
+	}
+}
+
 func TestYtDlpOverrideMissing(t *testing.T) {
 	d := baseDeps(t)
 	d.YtDlpBinary = filepath.Join(t.TempDir(), "yt-dlp")

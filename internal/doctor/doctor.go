@@ -128,17 +128,27 @@ func integrations(d Deps) *style.Section {
 func environment(ctx context.Context, d Deps) style.Section {
 	// Probe binaries concurrently: yt-dlp is a Python program and takes a
 	// few hundred milliseconds just to print its version.
+	mpvFix := "install mpv (https://mpv.io) — needed for playback"
+	ytdlpFix := "install yt-dlp — needed to resolve audio streams"
+	switch d.Env.GOOS {
+	case "darwin":
+		mpvFix = "install mpv: brew install mpv — needed for playback"
+		ytdlpFix = "install yt-dlp: brew install yt-dlp — needed to resolve audio streams"
+	case "windows":
+		mpvFix = "install mpv: scoop install mpv — needed for playback"
+		ytdlpFix = "install yt-dlp: scoop install yt-dlp — needed to resolve audio streams"
+	}
 	var mpv, ytdlp style.Item
 	var wg sync.WaitGroup
 	wg.Go(func() {
-		mpv = binary(ctx, d, "mpv", "", []string{"--version"}, "install mpv (https://mpv.io) — needed for playback")
+		mpv = binary(ctx, d, "mpv", "", []string{"--version"}, mpvFix)
 		if mpv.Status == style.StatusOK && mpvTooOld(mpv.Value) {
 			mpv.Status = style.StatusWarn
 			mpv.Detail = fmt.Sprintf("mpv %s or newer is required (some properties are missing); %s", minMPV, mpv.Detail)
 		}
 	})
 	wg.Go(func() {
-		ytdlp = binary(ctx, d, "yt-dlp", d.YtDlpBinary, []string{"--version"}, "install yt-dlp — needed to resolve audio streams")
+		ytdlp = binary(ctx, d, "yt-dlp", d.YtDlpBinary, []string{"--version"}, ytdlpFix)
 	})
 	wg.Wait()
 	return style.Section{Name: "Environment", Items: []style.Item{mpv, ytdlp, terminalItem(d.Terminal)}}
