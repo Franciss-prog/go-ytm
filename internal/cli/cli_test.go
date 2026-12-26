@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -306,6 +307,40 @@ func TestConfigDefaultsAndPath(t *testing.T) {
 	}
 }
 
+func TestEditorCommand(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "Program Files", "Notepad++")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	exe := filepath.Join(dir, "notepad++.exe")
+	if err := os.WriteFile(exe, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	tests := []struct {
+		name     string
+		value    string
+		wantName string
+		wantArgs []string
+	}{
+		{"plain name", "nano", "nano", nil},
+		{"name with arguments", "code --wait", "code", []string{"--wait"}},
+		{"nvim args", "nvim -p", "nvim", []string{"-p"}},
+		{"quoted path with spaces plus args", `"C:\Program Files\Notepad++\notepad++.exe" --wait`,
+			`C:\Program Files\Notepad++\notepad++.exe`, []string{"--wait"}},
+		{"unquoted existing path with spaces", exe, exe, nil},
+		{"quoted existing path with spaces", `"` + exe + `"`, exe, nil},
+		{"backslash not an escape", `C:\Tools\vim.exe -p`, `C:\Tools\vim.exe`, []string{"-p"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			name, args := editorCommand(tt.value)
+			if name != tt.wantName || !slices.Equal(args, tt.wantArgs) {
+				t.Errorf("editorCommand(%q) = %q, %q; want %q, %q", tt.value, name, args, tt.wantName, tt.wantArgs)
+			}
+		})
+	}
+}
+
 func TestConfigOpensEditor(t *testing.T) {
 	var gotName string
 	var gotArgs []string
@@ -335,6 +370,63 @@ func TestConfigOpensEditor(t *testing.T) {
 	st, _ := os.Stat(file)
 	if st != nil && st.Mode().Perm() != 0o600 && filepath.Separator == '/' {
 		t.Errorf("config file mode %v, want 0600", st.Mode().Perm())
+	}
+}
+
+func TestConfigOpenFallback(t *testing.T) {
+	tests := []struct {
+		name     string
+		goos     string
+		wantName string
+		wantArgs func(file string) []string
+		wantErr  bool
+	}{
+		{"darwin", "darwin", "open", func(f string) []string { return []string{"-t", f} }, false},
+		{"linux", "linux", "xdg-open", func(f string) []string { return []string{filepath.Dir(f)} }, false},
+		{"windows", "windows", "cmd", func(f string) []string { return []string{"/c", "start", "", f} }, false},
+		{"unknown", "plan9", "", nil, true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var gotName string
+			var gotArgs []string
+			called := false
+			home := t.TempDir()
+			a := NewApp(IO{
+				Out: io.Discard, Err: io.Discard, GOOS: tt.goos,
+				Env: []string{"HOME=" + home, "XDG_CONFIG_HOME=" + home, "XDG_STATE_HOME=" + home},
+			})
+			a.RunCommand = func(_ context.Context, name string, args ...string) error {
+				called = true
+				gotName, gotArgs = name, args
+				return nil
+			}
+			root := NewRootCmd(a)
+			root.SetArgs([]string{"config"})
+			err := root.ExecuteContext(context.Background())
+			defer a.Close()
+			if tt.wantErr {
+				var ee *ExitError
+				if !errors.As(err, &ee) || ee.Code != ExitUsage {
+					t.Fatalf("error = %v, want ExitUsage", err)
+				}
+				if called {
+					t.Error("RunCommand called on unknown system")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			file := filepath.Join(home, "ytm-go", "config.toml")
+			if tt.goos == "windows" {
+				file = filepath.Join(home, "AppData", "Roaming", "ytm-go", "config.toml")
+			}
+			want := tt.wantArgs(file)
+			if gotName != tt.wantName || !slices.Equal(gotArgs, want) {
+				t.Errorf("call: %q %q; want %q %q", gotName, gotArgs, tt.wantName, want)
+			}
+		})
 	}
 }
 

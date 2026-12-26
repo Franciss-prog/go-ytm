@@ -69,7 +69,7 @@ styled  := stdout is TTY && !NO_COLOR && !--no-color && TERM != "dumb" && CLICOL
 | `cache clear` | `--yes` | Huh confirm | — (refuses while TUI runs, exit 1) |
 | `import URL` | `--name`, `--multi`, `--yes`, `--json` | Bubble Tea progress + picker | `{"urls","sources","playlist":{"id","name"},"tracks":[{"title","artist","match","score","video_id","yt_title","yt_artist"}],"matched","skipped","needs_input"}` |
 | `doctor` | `--json` | sectioned report; **exit 1 if any check fails** | `{"title","meta","sections":[{"name","status","items":[{"label","status","value","detail"}]}],"problems":N,"warnings":N}` (status ∈ ok/warn/fail/info) |
-| `config` | — | opens `$EDITOR` (fallbacks as original) | — |
+| `config` | — | opens `$EDITOR`; no editor: `xdg-open` config dir (Linux), `open -t config.toml` (macOS), `start` (Windows) | — |
 | `config check [file\|-]` | `--json` | diagnostics list; **exit 1 on errors** (warnings exit 0) | `[{"file","line","col","key","severity","message"}]` |
 | `config path` / `config defaults` | `--json` (path) | plain: config.toml path / default TOML | `{"config_file","log_file","dirs":{"config","data","cache","state","runtime"}}` |
 | `theme reload` (IPC, M9) / `theme show` (M4b) | `--json` | swatches | `{"source","name","dark","transparent","path","error","wallpaper","alpha","tokens":{…},"contrast_against","adjustments":[…],"notes":[…]}` |

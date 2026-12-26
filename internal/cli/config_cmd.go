@@ -7,8 +7,8 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/spf13/cobra"
 
@@ -26,8 +26,8 @@ func newConfigCmd(a *App) *cobra.Command {
 		Use:   "config",
 		Short: "Open config.toml in $EDITOR",
 		Long: "Opens config.toml in $VISUAL or $EDITOR, creating it if needed.\n" +
-			"Without an editor: opens the config directory (Linux, xdg-open) or\n" +
-			"config.toml in its default app (Windows). On macOS set $EDITOR.",
+			"Without an editor: opens the config directory with xdg-open (Linux), or\n" +
+			"config.toml in its default editor with open -t (macOS) or start (Windows).",
 		Args: usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, _ []string) error { return a.openConfig(cmd) },
 	}
@@ -48,12 +48,14 @@ func (a *App) openConfig(cmd *cobra.Command) error {
 	var args []string
 	switch {
 	case editor != "":
-		f := strings.Fields(editor)
-		name, args = f[0], append(slices.Clone(f[1:]), file)
+		name, args = editorCommand(editor)
+		args = append(args, file)
 	case a.IO.GOOS == "linux" || a.IO.GOOS == "freebsd" || a.IO.GOOS == "openbsd":
 		name, args = "xdg-open", []string{filepath.Dir(file)}
 	case a.IO.GOOS == "windows":
 		name, args = "cmd", []string{"/c", "start", "", file}
+	case a.IO.GOOS == "darwin":
+		name, args = "open", []string{"-t", file}
 	default:
 		return &ExitError{Code: ExitUsage, Err: fmt.Errorf("$EDITOR is not set; set it or edit %s directly", file)}
 	}
@@ -61,6 +63,45 @@ func (a *App) openConfig(cmd *cobra.Command) error {
 		return &ExitError{Code: ExitFailure, Err: fmt.Errorf("run %s: %w", name, err)}
 	}
 	return nil
+}
+
+// editorCommand splits a $VISUAL/$EDITOR value into program and arguments.
+// A value that is itself an existing file is used whole (paths with spaces
+// need no quoting). Otherwise it is split on unquoted whitespace; double
+// quotes group text, and backslashes are literal (Windows paths).
+func editorCommand(value string) (string, []string) {
+	if info, err := os.Stat(value); err == nil && !info.IsDir() {
+		return value, nil
+	}
+	var (
+		tokens  []string
+		cur     strings.Builder
+		inQuote bool
+		started bool
+	)
+	for _, r := range value {
+		switch {
+		case r == '"':
+			inQuote = !inQuote
+			started = true
+		case unicode.IsSpace(r) && !inQuote:
+			if started {
+				tokens = append(tokens, cur.String())
+				cur.Reset()
+				started = false
+			}
+		default:
+			cur.WriteRune(r)
+			started = true
+		}
+	}
+	if started {
+		tokens = append(tokens, cur.String())
+	}
+	if len(tokens) == 0 {
+		return "", nil
+	}
+	return tokens[0], tokens[1:]
 }
 
 func ensureConfigFile(file string) error {
