@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"runtime"
 	"strconv"
+	"strings"
+	"unicode"
 )
 
 // AppName is the directory name used under every base directory.
@@ -54,9 +56,30 @@ func (p Paths) LogFile() string { return filepath.Join(p.State, "ytm.log") }
 // IPCSocket returns the path (or pipe name on Windows) of the CLI↔TUI socket.
 func (p Paths) IPCSocket(e Env) string {
 	if e.GOOS == "windows" {
-		return `\\.\pipe\` + AppName + "-ipc"
+		suffix := ""
+		if e.Getenv != nil {
+			if user := pipeUser(e.Getenv("USERNAME")); user != "" {
+				suffix = "-" + user
+			}
+		}
+		return `\\.\pipe\` + AppName + suffix + "-ipc"
 	}
 	return filepath.Join(p.Runtime, "ipc.sock")
+}
+
+// pipeUser maps a Windows user name to the characters allowed in a pipe name,
+// so two logged-in users on one machine do not share an IPC pipe.
+func pipeUser(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		switch {
+		case unicode.IsLetter(r), unicode.IsDigit(r), r == '-', r == '_':
+			b.WriteRune(r)
+		default:
+			b.WriteRune('_')
+		}
+	}
+	return b.String()
 }
 
 // Resolve computes all directories. configOverride, when non-empty, replaces

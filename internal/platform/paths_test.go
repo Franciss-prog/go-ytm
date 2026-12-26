@@ -108,6 +108,38 @@ func TestResolveWindowsAndDarwin(t *testing.T) {
 	}
 }
 
+func TestIPCSocketWindowsUser(t *testing.T) {
+	tests := []struct {
+		name string
+		vars map[string]string
+		get  func(string) string
+		want string
+	}{
+		{"normal name", map[string]string{"USERNAME": "alice"}, nil, `\\.\pipe\ytm-go-alice-ipc`},
+		{"name with space", map[string]string{"USERNAME": "John Doe"}, nil, `\\.\pipe\ytm-go-John_Doe-ipc`},
+		{"punctuation", map[string]string{"USERNAME": `DOMAIN\user.name`}, nil, `\\.\pipe\ytm-go-DOMAIN_user_name-ipc`},
+		{"empty name", map[string]string{"USERNAME": ""}, nil, `\\.\pipe\ytm-go-ipc`},
+		{"nil getenv", nil, nil, `\\.\pipe\ytm-go-ipc`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			e := Env{GOOS: "windows", Getenv: tt.get}
+			if tt.vars != nil {
+				e.Getenv = func(k string) string { return tt.vars[k] }
+			}
+			p := Paths{Runtime: `C:\unused`}
+			if got := p.IPCSocket(e); got != tt.want {
+				t.Errorf("IPCSocket = %q, want %q", got, tt.want)
+			}
+			// Server and client resolve the same name regardless of Paths.
+			client := Paths{Runtime: `D:\other`}
+			if got, srv := client.IPCSocket(e), p.IPCSocket(e); got != srv {
+				t.Errorf("client %q != server %q", got, srv)
+			}
+		})
+	}
+}
+
 func TestCheckSocketPath(t *testing.T) {
 	if err := CheckSocketPath("/run/user/1000/ytm-go/ipc.sock"); err != nil {
 		t.Errorf("short path rejected: %v", err)
