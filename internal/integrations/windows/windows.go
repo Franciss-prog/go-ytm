@@ -8,7 +8,6 @@ package windows
 import (
 	"context"
 	"errors"
-	"fmt"
 	"log/slog"
 	"runtime"
 	"sync"
@@ -112,20 +111,16 @@ func (s *Service) Start(ctx context.Context, wg *sync.WaitGroup) {
 			{4, vkMediaPrev, "previous", s.handler.Previous},
 		}
 		var ids []uintptr
-		var regErr error
 		for _, k := range keys {
 			r, _, err := procRegisterHotKey.Call(0, k.id, modNoRepeat, k.vk)
 			if r == 0 {
-				regErr = fmt.Errorf("windows: RegisterHotKey %s: %w", k.name, err)
-				break
+				s.log.Warn("windows: RegisterHotKey failed", "key", k.name, "err", err)
+				continue
 			}
 			ids = append(ids, k.id)
 		}
-		if regErr != nil {
-			for _, id := range ids {
-				procUnregisterHotKey.Call(0, id)
-			}
-			ready <- regErr
+		if len(ids) == 0 {
+			ready <- errors.New("windows: no media keys registered")
 			return
 		}
 		ready <- nil
