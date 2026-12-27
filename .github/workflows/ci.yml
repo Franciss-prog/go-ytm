@@ -50,6 +50,51 @@ jobs:
         env:
           CGO_ENABLED: "1"
 
+  windows-installer:
+    needs: detect
+    if: needs.detect.outputs.has_go == 'true'
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]
+    steps:
+      - uses: actions/checkout@v4
+      - name: install, upgrade, uninstall (${{ matrix.shell }})
+        shell: ${{ matrix.shell }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installDir = Join-Path $env:LOCALAPPDATA 'Programs\ytm-go'
+          $exe = Join-Path $installDir 'ytm.exe'
+          $progressBefore = $ProgressPreference
+
+          Get-Content -Raw .\scripts\install.ps1 | Invoke-Expression
+          if ($ProgressPreference -ne $progressBefore) { throw 'installer leaked ProgressPreference' }
+          if (Get-Variable -Name tmpDir -ErrorAction SilentlyContinue) { throw 'installer leaked tmpDir' }
+          if (-not (Test-Path -LiteralPath $exe)) { throw "ytm.exe missing at $exe" }
+          $firstVersion = (& ytm --version) -join ' '
+          if ($LASTEXITCODE -ne 0 -or -not $firstVersion) { throw "ytm --version failed: $firstVersion" }
+          $left = @(Get-ChildItem -LiteralPath ([IO.Path]::GetTempPath()) -Filter 'ytm-go-install-*' -ErrorAction SilentlyContinue)
+          if ($left.Count -gt 0) { throw "installer left temp folder: $($left.FullName -join ', ')" }
+
+          $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+          $entries = @($userPath -split ';' | Where-Object { $_.Trim().Length -gt 0 -and $_.Trim().TrimEnd('\') -ieq $installDir.TrimEnd('\') })
+          if ($entries.Count -ne 1) { throw "expected one user PATH entry after install, got $($entries.Count): $userPath" }
+
+          Get-Content -Raw .\scripts\install.ps1 | Invoke-Expression
+          $secondVersion = (& ytm --version) -join ' '
+          if ($LASTEXITCODE -ne 0 -or $secondVersion -ne $firstVersion) { throw "upgrade failed: $firstVersion -> $secondVersion" }
+          $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+          $entries = @($userPath -split ';' | Where-Object { $_.Trim().Length -gt 0 -and $_.Trim().TrimEnd('\') -ieq $installDir.TrimEnd('\') })
+          if ($entries.Count -ne 1) { throw "upgrade duplicated or removed PATH entry: $($entries.Count)" }
+
+          & .\scripts\uninstall.ps1
+          if (Test-Path -LiteralPath $exe) { throw 'uninstall left ytm.exe behind' }
+          if (Get-Command ytm -CommandType Application -ErrorAction SilentlyContinue) { throw 'uninstall left ytm on PATH' }
+          $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+          $entries = @($userPath -split ';' | Where-Object { $_.Trim().Length -gt 0 -and $_.Trim().TrimEnd('\') -ieq $installDir.TrimEnd('\') })
+          if ($entries.Count -ne 0) { throw 'uninstall left a user PATH entry behind' }
+
   mpv-integration:
     needs: detect
     if: needs.detect.outputs.has_go == 'true'

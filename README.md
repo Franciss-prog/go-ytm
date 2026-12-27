@@ -14,11 +14,45 @@ MIT). The goal is the same features without the lag.
 
 ## Install
 
-Prebuilt binaries for Linux, macOS and Windows are on the
-[releases page](https://github.com/Franciss-Prog/go-ytm/releases/latest).
-All install methods also need [mpv](https://mpv.io/) and
-[yt-dlp](https://github.com/yt-dlp/yt-dlp) (plus a JavaScript runtime such as
-[deno](https://deno.com/) for yt-dlp).
+### Windows (PowerShell)
+
+```powershell
+iwr -useb https://raw.githubusercontent.com/Franciss-Prog/go-ytm/master/scripts/install.ps1 | iex
+```
+
+The installer needs no admin rights. It downloads the latest release, verifies its SHA-256
+against `checksums.txt`, installs `ytm.exe` to `%LOCALAPPDATA%\Programs\ytm-go`, and adds that
+folder to your user `PATH` once. Re-running it upgrades in place (close `ytm.exe` first if it is
+running).
+
+Pin a version or choose another directory with environment variables:
+
+```powershell
+$env:YTM_VERSION = "0.2.0"
+$env:YTM_INSTALL_DIR = "D:\Apps\ytm-go"
+iwr -useb https://raw.githubusercontent.com/Franciss-Prog/go-ytm/master/scripts/install.ps1 | iex
+```
+
+Prefer to download and read it first:
+
+```powershell
+iwr -useb https://raw.githubusercontent.com/Franciss-Prog/go-ytm/master/scripts/install.ps1 -OutFile install.ps1
+notepad install.ps1
+.\install.ps1
+```
+
+Uninstall (keeps config and data; remove them too with `$env:YTM_PURGE = "1"`):
+
+```powershell
+iwr -useb https://raw.githubusercontent.com/Franciss-Prog/go-ytm/master/scripts/uninstall.ps1 | iex
+```
+
+### Other ways
+
+Prebuilt archives for Linux, macOS and Windows are also on the
+[releases page](https://github.com/Franciss-Prog/go-ytm/releases/latest). All install methods
+need [mpv](https://mpv.io/) and [yt-dlp](https://github.com/yt-dlp/yt-dlp) (plus a JavaScript
+runtime such as [deno](https://deno.com/) for yt-dlp).
 
 - **Arch Linux (AUR):** `yay -S ytm-go-bin` (or `ytm-go-git`)
 - **Homebrew:** `brew tap Franciss-Prog/tap && brew install ytm`

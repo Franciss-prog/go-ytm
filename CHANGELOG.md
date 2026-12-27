@@ -6,6 +6,15 @@ All notable changes to ytm-go are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Windows PowerShell installer (`scripts/install.ps1`) and uninstaller
+  (`scripts/uninstall.ps1`): latest release by default, version and directory
+  overrides, SHA-256 verification against `checksums.txt`, per-user install to
+  `%LOCALAPPDATA%\Programs\ytm-go`, idempotent user PATH entry, in-place
+  upgrades, prerequisite hints for mpv, yt-dlp and deno, and optional
+  config/data purge on uninstall.
+
 ## [0.2.0] - 2026-12-23
 
 ### Added
